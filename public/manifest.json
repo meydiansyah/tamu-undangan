@@ -1,0 +1,14 @@
+{
+  "name": "Buku Tamu Undangan",
+  "short_name": "Buku Tamu",
+  "description": "Pendataan dan pencetakan label tamu undangan, terintegrasi dengan spreadsheet.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5EFE1",
+  "theme_color": "#1F3A2E",
+  "lang": "id",
+  "icons": [
+    { "src": "/icons/stamp.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
