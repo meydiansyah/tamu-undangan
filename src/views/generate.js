@@ -26,8 +26,8 @@ export async function renderGenerate(container) {
   let config = { ...DEFAULT_LABEL_CONFIG };
 
   container.innerHTML = `
-    <h2>Cetak Label Undangan</h2>
-    <p style="color:var(--ink-soft); margin:6px 0 20px;">
+    <h2 class="no-print">Cetak Label Undangan</h2>
+    <p class="no-print" style="color:var(--ink-soft); margin:6px 0 20px;">
       ${unprinted.length} tamu belum dicetak dari total ${rows.length}. Label yang sudah pernah dicetak tidak akan dicetak ulang di sini.
     </p>
 
