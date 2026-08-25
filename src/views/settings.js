@@ -1,5 +1,5 @@
-import { api, getAppsScriptUrl, setAppsScriptUrl, isDemoMode } from '../api.js';
-import { toast, escapeHtml, apiErrorMessage } from '../util.js';
+import { api, isDemoMode } from '../api.js';
+import { escapeHtml, apiErrorMessage } from '../util.js';
 
 export async function renderSettings(container) {
   let rows = [];
@@ -16,23 +16,13 @@ export async function renderSettings(container) {
 
     <div class="card" style="margin-bottom:20px;">
       <h3 style="margin-bottom:10px; font-size:1.05rem;">Sambungan Spreadsheet</h3>
-      <p style="color:var(--ink-soft); font-size:0.85rem; margin-bottom:14px;">
+      <p style="color:var(--ink-soft); font-size:0.85rem;">
         ${isDemoMode()
-          ? 'Belum tersambung — data saat ini tersimpan di perangkat ini saja (mode demo). Deploy Google Apps Script lalu tempel URL-nya di sini untuk menyambung ke spreadsheet asli. Lihat <code>apps-script/README.md</code> untuk langkahnya.'
+          ? 'Belum tersambung — data saat ini tersimpan sementara di aplikasi (mode demo). Set <code>VITE_APPS_SCRIPT_URL</code> di berkas <code>.env</code> lalu jalankan ulang aplikasi untuk menyambung ke spreadsheet asli. Lihat <code>apps-script/README.md</code> untuk langkah deploy-nya.'
           : loadError
             ? `<span style="color:var(--maroon);">${escapeHtml(apiErrorMessage(loadError))}</span>`
-            : 'Tersambung ke Google Apps Script Web App.'}
+            : 'Tersambung ke Google Apps Script Web App (diatur lewat <code>.env</code>).'}
       </p>
-      <form id="url-form">
-        <div class="field">
-          <label for="ags-url">URL Google Apps Script Web App</label>
-          <input id="ags-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${escapeHtml(getAppsScriptUrl())}" />
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn">Simpan Sambungan</button>
-          ${getAppsScriptUrl() ? '<button type="button" class="btn btn--ghost" id="clear-url">Lepas Sambungan (mode demo)</button>' : ''}
-        </div>
-      </form>
     </div>
 
     <div class="card">
@@ -43,18 +33,4 @@ export async function renderSettings(container) {
       </div>
     </div>
   `;
-
-  container.querySelector('#url-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const url = container.querySelector('#ags-url').value.trim();
-    setAppsScriptUrl(url);
-    toast(url ? 'Tersambung ke spreadsheet' : 'Sambungan dilepas — kembali ke mode demo');
-    renderSettings(container);
-  });
-
-  container.querySelector('#clear-url')?.addEventListener('click', () => {
-    setAppsScriptUrl('');
-    toast('Sambungan dilepas — kembali ke mode demo');
-    renderSettings(container);
-  });
 }

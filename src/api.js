@@ -1,12 +1,5 @@
-const URL_KEY = 'tamu.appsScriptUrl';
-const MOCK_KEY = 'tamu.mockData';
-
 export function getAppsScriptUrl() {
-  return localStorage.getItem(URL_KEY) || '';
-}
-
-export function setAppsScriptUrl(url) {
-  localStorage.setItem(URL_KEY, url.trim());
+  return (import.meta.env.VITE_APPS_SCRIPT_URL || '').trim();
 }
 
 export function isDemoMode() {

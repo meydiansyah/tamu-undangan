@@ -33,6 +33,9 @@ function view(rows) {
       </div>
     </div>
     
+    <a href="#/generate" class="fab-btn fab-btn--print" title="Cetak Label">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-4-4H8v8h8v-8z"/></svg>
+    </a>
     <a href="#/tambah" class="fab-btn" title="Tambah Tamu">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m-7-7h14"/></svg>
     </a>
