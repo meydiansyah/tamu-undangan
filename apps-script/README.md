@@ -23,3 +23,9 @@ Ini hampir selalu berarti **Who has access** deployment bukan **Anyone** (mis. m
 1. Apps Script editor → **Deploy → Manage deployments**.
 2. Klik ikon pensil pada deployment aktif → ubah **Who has access** jadi **Anyone** → **Deploy** (pilih **New version**).
 3. URL `/exec` biasanya tetap sama; kalau berubah, tempel ulang di halaman **Pengaturan** aplikasi.
+
+## Buka URL `/exec?action=list` langsung dan muncul error Apps Script (bukan JSON)
+Ini biasanya berarti project Apps Script-nya **berdiri sendiri** (dibuat dari script.google.com) alih-alih dibuat lewat **Extensions → Apps Script** di dalam Sheet. Tanpa terikat ke Sheet, `SpreadsheetApp.getActiveSpreadsheet()` di `Code.gs` bernilai kosong dan setiap request gagal. Dua cara perbaiki:
+
+- **Cara termudah**: hapus project ini, ulangi dari langkah 1–2 di atas (harus lewat menu Ekstensi di dalam Sheet, bukan bikin project baru di script.google.com).
+- **Atau**: buka Sheet-nya, salin ID dari URL — `https://docs.google.com/spreadsheets/d/`**`ID-NYA-DI-SINI`**`/edit` — lalu isi ke konstanta `SPREADSHEET_ID` di baris atas `Code.gs`, simpan, dan **Deploy → Manage deployments → Edit → New version**.

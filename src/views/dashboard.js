@@ -92,17 +92,17 @@ function rowView(r, categories) {
   
   return `
     <tr>
-      <td class="guest-row__id">${escapeHtml(String(r.ID).slice(0, 6))}</td>
-      <td class="guest-row__name editable-cell" contenteditable="true" data-id="${escapeHtml(r.ID)}" data-field="Nama" spellcheck="false" title="Klik untuk mengubah">${escapeHtml(r.Nama)}</td>
-      <td class="guest-row__meta editable-cell" contenteditable="true" data-id="${escapeHtml(r.ID)}" data-field="Alamat" spellcheck="false" title="Klik untuk mengubah">${escapeHtml(r.Alamat)}</td>
-      <td>
+      <td class="guest-row__id" data-label="ID">${escapeHtml(String(r.ID).slice(0, 6))}</td>
+      <td class="guest-row__name editable-cell" contenteditable="true" data-id="${escapeHtml(r.ID)}" data-field="Nama" data-label="Nama" spellcheck="false" title="Klik untuk mengubah">${escapeHtml(r.Nama)}</td>
+      <td class="guest-row__meta editable-cell" contenteditable="true" data-id="${escapeHtml(r.ID)}" data-field="Alamat" data-label="Alamat" spellcheck="false" title="Klik untuk mengubah">${escapeHtml(r.Alamat)}</td>
+      <td data-label="Kategori">
         <select class="pill-select cat-select" data-id="${escapeHtml(r.ID)}">
           <option value="" ${!r.Kategori ? 'selected' : ''}>—</option>
           ${catOptions.map(c => `<option value="${escapeHtml(c)}" ${r.Kategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           <option value="___new___">+ Kategori Baru...</option>
         </select>
       </td>
-      <td>
+      <td data-label="Status">
         <select class="pill-select status-select ${isTercetak ? 'status-tercetak' : 'status-belum'}" data-id="${escapeHtml(r.ID)}">
           <option value="false" ${!isTercetak ? 'selected' : ''}>Belum</option>
           <option value="true" ${isTercetak ? 'selected' : ''}>Tercetak</option>

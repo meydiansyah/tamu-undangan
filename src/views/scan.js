@@ -9,9 +9,13 @@ export async function renderScan(container) {
       <div class="scan-photo" id="photo-box">
         <div class="scan-photo__placeholder">
           <p>Ambil foto dokumen tamu (form isian, kartu tamu, dsb).</p>
-          <label class="btn" for="photo-input">📷 Pilih / Ambil Foto</label>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <label class="btn" for="photo-camera">📷 Kamera</label>
+            <label class="btn btn--ghost" for="photo-gallery" style="border: 1px solid var(--gold);">📁 Galeri</label>
+          </div>
         </div>
-        <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+        <input id="photo-camera" class="photo-input" type="file" accept="image/*" capture="environment" hidden />
+        <input id="photo-gallery" class="photo-input" type="file" accept="image/*" hidden />
         <p class="ocr-status" id="ocr-status"></p>
       </div>
       <form class="card" id="scan-form">
@@ -41,7 +45,7 @@ export async function renderScan(container) {
 
   const photoBox = container.querySelector('#photo-box');
   const status = container.querySelector('#ocr-status');
-  const input = container.querySelector('#photo-input');
+  const inputs = container.querySelectorAll('.photo-input');
   const bulkEntries = container.querySelector('#bulk-entries');
   const addEntryBtn = container.querySelector('#add-entry-btn');
   let entryCount = 0;
@@ -77,33 +81,38 @@ export async function renderScan(container) {
     }
   });
 
-  input.addEventListener('change', async () => {
-    const file = input.files[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    photoBox.querySelector('.scan-photo__placeholder')?.remove();
-    const oldImg = photoBox.querySelector('img');
-    if (oldImg) oldImg.remove();
-    const img = document.createElement('img');
-    img.src = url;
-    photoBox.insertBefore(img, status);
+  inputs.forEach(input => {
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      photoBox.querySelector('.scan-photo__placeholder')?.remove();
+      const oldImg = photoBox.querySelector('img');
+      if (oldImg) oldImg.remove();
+      const img = document.createElement('img');
+      img.src = url;
+      photoBox.insertBefore(img, status);
 
-    status.textContent = 'Membaca tulisan… 0%';
-    try {
-      const result = await recognizeImage(file, (p) => {
-        status.textContent = `Membaca tulisan… ${Math.round(p * 100)}%`;
-      });
-      status.textContent = `Selesai membaca. Ditemukan ${result.guests.length} nama.`;
-      bulkEntries.innerHTML = '';
-      if (result.guests.length === 0) {
-        bulkEntries.appendChild(createEntry());
-      } else {
-        result.guests.forEach(g => bulkEntries.appendChild(createEntry(g)));
+      status.textContent = 'Membaca tulisan… 0%';
+      try {
+        const result = await recognizeImage(file, (p) => {
+          status.textContent = `Membaca tulisan… ${Math.round(p * 100)}%`;
+        });
+        status.textContent = `Selesai membaca. Ditemukan ${result.guests.length} nama.`;
+        bulkEntries.innerHTML = '';
+        if (result.guests.length === 0) {
+          bulkEntries.appendChild(createEntry());
+        } else {
+          result.guests.forEach(g => bulkEntries.appendChild(createEntry(g)));
+        }
+      } catch (err) {
+        console.error("OCR Error:", err);
+        status.textContent = `Gagal: ${err.message}`;
       }
-    } catch (err) {
-      console.error("OCR Error:", err);
-      status.textContent = `Gagal: ${err.message}`;
-    }
+      
+      // Reset input so the same file can be chosen again if needed
+      input.value = '';
+    });
   });
 
   container.querySelector('#scan-form').addEventListener('submit', async (e) => {

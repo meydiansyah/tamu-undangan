@@ -13,19 +13,17 @@ export function isDemoMode() {
   return !getAppsScriptUrl();
 }
 
-// ponytail: localStorage mock stands in for the real Sheet until an Apps
+let staticMockData = [];
+
+// ponytail: Static variable mock stands in for the real Sheet until an Apps
 // Script URL is configured in Settings. Same shape as the remote API below,
 // so views never know which one they're talking to.
 function readMock() {
-  try {
-    return JSON.parse(localStorage.getItem(MOCK_KEY)) || [];
-  } catch {
-    return [];
-  }
+  return staticMockData;
 }
 
 function writeMock(rows) {
-  localStorage.setItem(MOCK_KEY, JSON.stringify(rows));
+  staticMockData = rows;
 }
 
 const mockApi = {

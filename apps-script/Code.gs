@@ -7,8 +7,23 @@
 const SHEET_NAME = 'TamuUndangan';
 const HEADERS = ['ID', 'Nama', 'Kategori', 'Alamat', 'JumlahTamu', 'Catatan', 'SudahDicetak', 'DitambahkanPada', 'DicetakPada'];
 
+// Isi ID spreadsheet di sini HANYA jika project Apps Script ini dibuat berdiri
+// sendiri lewat script.google.com (bukan lewat Extensions > Apps Script dari
+// dalam Sheet). Tanpa ini, SpreadsheetApp.getActiveSpreadsheet() akan
+// bernilai null pada project berdiri sendiri dan setiap request akan gagal.
+// ID diambil dari URL sheet: https://docs.google.com/spreadsheets/d/INI_ID_NYA/edit
+const SPREADSHEET_ID = '';
+
+function getSpreadsheet_() {
+  const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('Spreadsheet tidak ditemukan — isi SPREADSHEET_ID di Code.gs jika project ini dibuat lewat script.google.com (bukan lewat Extensions > Apps Script dari dalam Sheet).');
+  }
+  return ss;
+}
+
 function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
@@ -37,14 +52,18 @@ function findRowIndex_(sheet, id) {
 }
 
 function doGet(e) {
-  const action = e && e.parameter && e.parameter.action;
-  if (action === 'list') {
-    const sheet = getSheet_();
-    const values = sheet.getDataRange().getValues();
-    const rows = values.slice(1).filter((r) => r[0] !== '').map(rowToObject_);
-    return jsonOut_(rows);
+  try {
+    const action = e && e.parameter && e.parameter.action;
+    if (action === 'list') {
+      const sheet = getSheet_();
+      const values = sheet.getDataRange().getValues();
+      const rows = values.slice(1).filter((r) => r[0] !== '').map(rowToObject_);
+      return jsonOut_(rows);
+    }
+    return jsonOut_({ error: 'Aksi tidak dikenal' });
+  } catch (err) {
+    return jsonOut_({ error: String(err) });
   }
-  return jsonOut_({ error: 'Aksi tidak dikenal' });
 }
 
 function doPost(e) {
@@ -54,8 +73,8 @@ function doPost(e) {
   } catch (err) {
     return jsonOut_({ error: 'Body tidak valid' });
   }
-  const sheet = getSheet_();
   try {
+    const sheet = getSheet_();
     switch (body.action) {
       case 'add': return jsonOut_(addRow_(sheet, body));
       case 'update': return jsonOut_(updateRow_(sheet, body));

@@ -591,6 +591,55 @@ main {
   .field-row { grid-template-columns: 1fr; }
 }
 
+/* Guest list as stacked cards on phones instead of a scrolling spreadsheet —
+   same table markup/JS wiring, pure CSS restyle (classic responsive-table
+   pattern) so inline editing keeps working unchanged. */
+@media (max-width: 680px) {
+  .guest-table-wrapper { overflow-x: visible; border: none; background: none; box-shadow: none; }
+  .spreadsheet-table { white-space: normal; }
+  .spreadsheet-table thead { display: none; }
+  .spreadsheet-table, .spreadsheet-table tbody { display: block; width: 100%; }
+  .spreadsheet-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow-card);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .spreadsheet-table td {
+    display: block;
+    border: none;
+    padding: 4px 0;
+  }
+  .spreadsheet-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-soft);
+    margin-bottom: 2px;
+  }
+  .spreadsheet-table .guest-row__id { display: none; }
+  .spreadsheet-table .guest-row__name { flex: 1 0 100%; font-size: 1.05rem; }
+  .spreadsheet-table .guest-row__meta { flex: 1 0 100%; }
+  .spreadsheet-table td:nth-child(4),
+  .spreadsheet-table td:nth-child(5) { flex: 1 1 auto; }
+  .spreadsheet-table .guest-row__actions {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    padding-top: 10px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .pill-select { max-width: none; }
+}
+
 /* ---------- print ---------- */
 @media print {
   @page { margin: 0; }
