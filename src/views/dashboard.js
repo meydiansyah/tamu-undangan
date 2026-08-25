@@ -23,19 +23,18 @@ function view(rows) {
   const categories = ['Semua', ...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
 
   return `
-    <section class="ledger-header">
-      <div>
-        <h1>Buku Tamu</h1>
-        <div class="ledger-header__tally">
-          <b>${total}</b> tamu &middot; <b>${printed}</b> tercetak &middot; <b>${total - printed}</b> belum dicetak
-        </div>
+    <div class="mobile-summary-card">
+      <h2>Daftar Tamu</h2>
+      <div class="summary-tally">
+        <div><b>${total}</b><span>Total</span></div>
+        <div class="text-gold"><b>${printed}</b><span>Tercetak</span></div>
+        <div class="text-maroon"><b>${total - printed}</b><span>Belum</span></div>
       </div>
-      <div class="ledger-header__actions">
-        <a class="btn btn--ghost" href="#/scan">Scan Dokumen</a>
-        <a class="btn btn--gold" href="#/generate">Cetak Label</a>
-        <a class="btn" href="#/tambah">+ Tambah Tamu</a>
-      </div>
-    </section>
+    </div>
+    
+    <a href="#/tambah" class="fab-btn" title="Tambah Tamu">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m-7-7h14"/></svg>
+    </a>
 
     <div class="tabs" id="tabs">
       ${categories.map((c) => `<button data-cat="${escapeHtml(c)}" class="${c === activeCategory ? 'active' : ''}">${escapeHtml(c)}</button>`).join('')}
@@ -75,7 +74,7 @@ function rowView(r) {
   return `
     <div class="guest-row" data-id="${escapeHtml(r.ID)}">
       <span class="guest-row__id">${escapeHtml(String(r.ID).slice(0, 6))}</span>
-      <span class="guest-row__name">${escapeHtml(r.Nama)}${r.JumlahTamu > 1 ? ` <small>(&times;${r.JumlahTamu})</small>` : ''}</span>
+      <span class="guest-row__name">${escapeHtml(r.Nama)}</span>
       <span class="guest-row__meta">${escapeHtml(r.Alamat)}</span>
       <span class="guest-row__category">${escapeHtml(r.Kategori || '—')}</span>
       <span>${stamp}</span>

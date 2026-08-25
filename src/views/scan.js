@@ -16,26 +16,23 @@ export async function renderScan(container) {
       </div>
       <form class="card" id="scan-form">
         <p class="ocr-hint">Hasil pemindaian otomatis bisa meleset, terutama untuk tulisan tangan. Periksa dan perbaiki sebelum disimpan.</p>
-        <div class="field">
-          <label for="s-nama">Nama</label>
-          <input id="s-nama" name="Nama" required />
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label for="s-kategori">Kategori</label>
-            <input id="s-kategori" name="Kategori" placeholder="Keluarga, Kolega, VIP…" />
-          </div>
-          <div class="field">
-            <label for="s-jumlah">Jumlah Tamu</label>
-            <input id="s-jumlah" name="JumlahTamu" type="number" min="1" value="1" />
-          </div>
-        </div>
-        <div class="field">
-          <label for="s-alamat">Alamat</label>
-          <textarea id="s-alamat" name="Alamat"></textarea>
+        <div style="overflow-x:auto; margin-bottom:16px;">
+          <table style="width:100%; border-collapse:collapse; text-align:left; font-size:0.85rem;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--line);">
+                <th style="padding:8px; width:35%; font-weight:500; color:var(--ink-soft);">Nama</th>
+                <th style="padding:8px; width:20%; font-weight:500; color:var(--ink-soft);">Kategori</th>
+                <th style="padding:8px; width:40%; font-weight:500; color:var(--ink-soft);">Alamat</th>
+                <th style="padding:8px; width:5%; text-align:center;"></th>
+              </tr>
+            </thead>
+            <tbody id="bulk-entries">
+            </tbody>
+          </table>
         </div>
         <div class="form-actions">
-          <button type="submit" class="btn">Simpan ke Daftar</button>
+          <button type="button" class="btn btn--ghost" id="add-entry-btn" style="margin-right:auto;">+ Tambah Baris</button>
+          <button type="submit" class="btn">Simpan Semua</button>
           <a class="btn btn--ghost" href="#/">Batal</a>
         </div>
       </form>
@@ -45,6 +42,40 @@ export async function renderScan(container) {
   const photoBox = container.querySelector('#photo-box');
   const status = container.querySelector('#ocr-status');
   const input = container.querySelector('#photo-input');
+  const bulkEntries = container.querySelector('#bulk-entries');
+  const addEntryBtn = container.querySelector('#add-entry-btn');
+  let entryCount = 0;
+
+  function createEntry(guest = { nama: '', alamat: '' }) {
+    const tr = document.createElement('tr');
+    tr.style.borderBottom = '1px solid #eee';
+    tr.innerHTML = `
+      <td style="padding:6px 4px;"><input name="Nama[]" value="${guest.nama}" required style="width:100%; padding:6px; border:1px solid var(--line); border-radius:4px; font-size:0.85rem;" /></td>
+      <td style="padding:6px 4px;"><input name="Kategori[]" placeholder="Keluarga..." style="width:100%; padding:6px; border:1px solid var(--line); border-radius:4px; font-size:0.85rem;" /></td>
+      <td style="padding:6px 4px;"><input name="Alamat[]" value="${guest.alamat}" style="width:100%; padding:6px; border:1px solid var(--line); border-radius:4px; font-size:0.85rem;" /></td>
+      <td style="padding:6px 4px; text-align:center;"><button type="button" class="btn btn--ghost remove-btn" style="padding:4px 8px; font-size:14px; color:red; border:none;" title="Hapus Baris">✕</button></td>
+    `;
+    tr.querySelector('.remove-btn').addEventListener('click', () => tr.remove());
+    return tr;
+  }
+
+  // Initial empty entry
+  bulkEntries.appendChild(createEntry());
+
+  addEntryBtn.addEventListener('click', () => {
+    bulkEntries.appendChild(createEntry());
+  });
+
+  // Setup preview overlay
+  photoBox.addEventListener('click', (e) => {
+    if (e.target.tagName === 'IMG') {
+      const overlay = document.createElement('div');
+      overlay.className = 'img-preview-overlay';
+      overlay.innerHTML = `<img src="${e.target.src}" />`;
+      overlay.onclick = () => overlay.remove();
+      document.body.appendChild(overlay);
+    }
+  });
 
   input.addEventListener('change', async () => {
     const file = input.files[0];
@@ -62,29 +93,51 @@ export async function renderScan(container) {
       const result = await recognizeImage(file, (p) => {
         status.textContent = `Membaca tulisan… ${Math.round(p * 100)}%`;
       });
-      status.textContent = 'Selesai membaca. Periksa hasil di form →';
-      container.querySelector('#s-nama').value = result.nama;
-      container.querySelector('#s-alamat').value = result.alamat;
+      status.textContent = `Selesai membaca. Ditemukan ${result.guests.length} nama.`;
+      bulkEntries.innerHTML = '';
+      if (result.guests.length === 0) {
+        bulkEntries.appendChild(createEntry());
+      } else {
+        result.guests.forEach(g => bulkEntries.appendChild(createEntry(g)));
+      }
     } catch (err) {
-      status.textContent = 'Gagal membaca otomatis — isi manual di form →';
+      console.error("OCR Error:", err);
+      status.textContent = `Gagal: ${err.message}`;
     }
   });
 
   container.querySelector('#scan-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
+    const btn = e.target.querySelector('button[type="submit"]');
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+
     try {
-      await api().add({
-        Nama: fd.get('Nama').trim(),
-        Kategori: fd.get('Kategori').trim(),
-        Alamat: fd.get('Alamat').trim(),
-        JumlahTamu: Number(fd.get('JumlahTamu')) || 1,
-        Catatan: '',
-      });
-      toast('Tamu dari hasil scan ditambahkan');
+      const names = Array.from(e.target.querySelectorAll('input[name="Nama[]"]')).map(i => i.value.trim());
+      const categories = Array.from(e.target.querySelectorAll('input[name="Kategori[]"]')).map(i => i.value.trim());
+      const alamats = Array.from(e.target.querySelectorAll('input[name="Alamat[]"]')).map(i => i.value.trim());
+
+      const promises = [];
+      for (let i = 0; i < names.length; i++) {
+        if (!names[i]) continue;
+        promises.push(api().add({
+          Nama: names[i],
+          Kategori: categories[i] || '',
+          Alamat: alamats[i] || '',
+          Catatan: '',
+        }));
+      }
+
+      if (promises.length === 0) throw new Error('Tidak ada data untuk disimpan');
+
+      await Promise.all(promises);
+      toast(`${promises.length} tamu dari hasil scan ditambahkan`);
       location.hash = '#/';
     } catch (err) {
       toast(apiErrorMessage(err));
+      btn.disabled = false;
+      btn.textContent = originalText;
     }
   });
 }

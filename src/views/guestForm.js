@@ -14,24 +14,22 @@ export async function renderGuestForm(container, { id } = {}) {
   const existing = id ? rows.find((r) => r.ID === id) : null;
 
   container.innerHTML = `
-    <h2 style="margin-bottom:18px;">${existing ? 'Ubah Tamu' : 'Tambah Tamu'}</h2>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+      <h2 style="margin:0;">${existing ? 'Ubah Tamu' : 'Tambah Tamu'}</h2>
+      ${!existing ? `<a href="#/scan" class="btn btn--ghost btn--sm" style="border-radius:999px;">📷 Scan Dokumen</a>` : ''}
+    </div>
     <form class="card" id="guest-form">
       <div class="field">
         <label for="nama">Nama</label>
         <input id="nama" name="Nama" required value="${escapeHtml(existing?.Nama || '')}" />
       </div>
       <div class="field-row">
-        <div class="field">
+        <div class="field" style="grid-column: 1 / -1;">
           <label for="kategori">Kategori</label>
           <input id="kategori" name="Kategori" list="kategori-list" value="${escapeHtml(existing?.Kategori || '')}" placeholder="Keluarga, Kolega, VIP…" />
           <datalist id="kategori-list">${categories.map((c) => `<option value="${escapeHtml(c)}">`).join('')}</datalist>
         </div>
-        <div class="field">
-          <label for="jumlah">Jumlah Tamu</label>
-          <input id="jumlah" name="JumlahTamu" type="number" min="1" value="${existing?.JumlahTamu || 1}" />
-        </div>
-      </div>
-      <div class="field">
         <label for="alamat">Alamat</label>
         <textarea id="alamat" name="Alamat">${escapeHtml(existing?.Alamat || '')}</textarea>
       </div>
@@ -53,7 +51,6 @@ export async function renderGuestForm(container, { id } = {}) {
       Nama: fd.get('Nama').trim(),
       Kategori: fd.get('Kategori').trim(),
       Alamat: fd.get('Alamat').trim(),
-      JumlahTamu: Number(fd.get('JumlahTamu')) || 1,
       Catatan: fd.get('Catatan').trim(),
     };
     try {
