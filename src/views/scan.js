@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { recognizeImage } from '../ocr.js';
-import { toast, apiErrorMessage } from '../util.js';
+import { toast } from '../util.js';
 
 export async function renderScan(container) {
   container.innerHTML = `
@@ -119,34 +119,47 @@ export async function renderScan(container) {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');
     const originalText = btn.textContent;
+
+    const rows = Array.from(bulkEntries.querySelectorAll('tr'))
+      .filter((tr) => tr.querySelector('input[name="Nama[]"]').value.trim());
+
+    if (rows.length === 0) {
+      toast('Tidak ada data untuk disimpan');
+      return;
+    }
+
     btn.disabled = true;
-    btn.textContent = 'Menyimpan...';
+    let successCount = 0;
+    const failedRows = [];
 
-    try {
-      const names = Array.from(e.target.querySelectorAll('input[name="Nama[]"]')).map(i => i.value.trim());
-      const categories = Array.from(e.target.querySelectorAll('input[name="Kategori[]"]')).map(i => i.value.trim());
-      const alamats = Array.from(e.target.querySelectorAll('input[name="Alamat[]"]')).map(i => i.value.trim());
-
-      const promises = [];
-      for (let i = 0; i < names.length; i++) {
-        if (!names[i]) continue;
-        promises.push(api().add({
-          Nama: names[i],
-          Kategori: categories[i] || '',
-          Alamat: alamats[i] || '',
+    // ponytail: sequential, not Promise.all — Apps Script can't handle many
+    // concurrent writes to the same sheet, so firing them all at once drops
+    // requests non-deterministically (was the cause of inconsistent save counts).
+    for (let i = 0; i < rows.length; i++) {
+      const tr = rows[i];
+      btn.textContent = `Menyimpan… (${i + 1}/${rows.length})`;
+      try {
+        await api().add({
+          Nama: tr.querySelector('input[name="Nama[]"]').value.trim(),
+          Kategori: tr.querySelector('input[name="Kategori[]"]').value.trim(),
+          Alamat: tr.querySelector('input[name="Alamat[]"]').value.trim(),
           Catatan: '',
-        }));
+        });
+        successCount++;
+      } catch (err) {
+        failedRows.push(tr);
       }
+    }
 
-      if (promises.length === 0) throw new Error('Tidak ada data untuk disimpan');
-
-      await Promise.all(promises);
-      toast(`${promises.length} tamu dari hasil scan ditambahkan`);
-      location.hash = '#/';
-    } catch (err) {
-      toast(apiErrorMessage(err));
+    if (failedRows.length) {
+      bulkEntries.innerHTML = '';
+      failedRows.forEach((tr) => bulkEntries.appendChild(tr));
+      toast(`${successCount} tersimpan, ${failedRows.length} gagal — baris yang gagal tersisa di form, coba Simpan lagi`);
       btn.disabled = false;
       btn.textContent = originalText;
+    } else {
+      toast(`${successCount} tamu dari hasil scan ditambahkan`);
+      location.hash = '#/';
     }
   });
 }
