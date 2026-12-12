@@ -1,7 +1,7 @@
 // Real .docx with the same geometry as the print sheet (src/print.js). A .docx is
 // a zip of XML files, and the zip writer already ships inside the xlsx package.
 import { CFB } from 'xlsx/xlsx.mjs'; // same file Vite picks for 'xlsx', and Node can run it too
-import { chunk, labelText, loadLabelConfig } from './print.js';
+import { chunk, labelText, loadLabelConfig, pageLayout } from './print.js';
 
 const twips = (mm) => Math.round((mm * 1440) / 25.4);
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
@@ -48,8 +48,9 @@ function sheetTable(guests, config) {
 }
 
 export function buildDocx(guests, config) {
-  const orient = config.pageWidthMm > config.pageHeightMm ? ' w:orient="landscape"' : '';
-  const section = `<w:sectPr><w:pgSz w:w="${twips(config.pageWidthMm)}" w:h="${twips(config.pageHeightMm)}"${orient}/><w:pgMar w:top="${twips(config.marginTopMm)}" w:right="0" w:bottom="0" w:left="${twips(config.marginLeftMm)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
+  const page = pageLayout(config);
+  const orient = page.pageWidthMm > page.pageHeightMm ? ' w:orient="landscape"' : '';
+  const section = `<w:sectPr><w:pgSz w:w="${twips(page.pageWidthMm)}" w:h="${twips(page.pageHeightMm)}"${orient}/><w:pgMar w:top="${twips(config.marginTopMm)}" w:right="0" w:bottom="0" w:left="${twips(page.marginLeftMm)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
   const tail = (sectPr) => `<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/>${sectPr}</w:pPr></w:p>`;
 
   // One section per sheet: each starts on a new page without a stray blank line.

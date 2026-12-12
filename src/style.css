@@ -555,6 +555,14 @@ input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus
 }
 .stepper input::-webkit-inner-spin-button { appearance: none; }
 
+.print-panel fieldset[hidden] { display: none; }
+.print-wide { width: 100%; margin-top: 10px; }
+.print-feed { margin: 12px 0 0; }
+.print-feed select { width: 100%; }
+#f-preset { width: 100%; }
+.nudges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.nudges .btn { padding: 0; font-size: 1.1rem; }
+
 .print-advanced { margin-bottom: 16px; border-top: 1px solid var(--line); }
 .print-advanced summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; padding: 12px 0; }
 .print-advanced .btn { margin-top: 10px; width: 100%; }
@@ -692,4 +700,5 @@ body:has(dialog[open]) { overflow: hidden; }
   .label-sheet { box-shadow: none; }
   .label-sheet:not(:last-of-type) { break-after: page; }
   .label-cell { border-color: transparent; }
+  .print-guides .label-cell { border: 1px solid #000; }
 }

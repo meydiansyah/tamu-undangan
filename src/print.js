@@ -17,20 +17,72 @@ export const DEFAULT_LABEL_CONFIG = {
   marginLeftMm: 8,
 };
 
+// Undangan label No. 103: 64 x 32 mm, 12 per sheet (2 x 6). The sheet size and the
+// gaps differ per brand and are not published, so these are starting values to be
+// measured with a ruler on the print page.
+const NO103_CONFIG = {
+  pageWidthMm: 140,
+  pageHeightMm: 210,
+  cols: 2,
+  rows: 6,
+  labelWidthMm: 64,
+  labelHeightMm: 32,
+  gapXMm: 2,
+  gapYMm: 2,
+  marginTopMm: 4,
+  marginLeftMm: 5,
+};
+
+export const PRESETS = {
+  a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
+  no103: { name: 'Label No. 103 (64 × 32)', config: NO103_CONFIG },
+};
+
 const DEFAULT_ALAMAT = '-Di Tempat';
 const CONFIG_KEY = 'tamu.labelConfig';
+const A4 = { width: 210, height: 297 };
 
-// Sizes tuned on the print page are kept, so print and Word download stay identical.
-export function loadLabelConfig() {
+function readStore() {
   try {
-    return { ...DEFAULT_LABEL_CONFIG, ...JSON.parse(localStorage.getItem(CONFIG_KEY)) };
+    const stored = JSON.parse(localStorage.getItem(CONFIG_KEY)) || {};
+    // Before presets existed the A4 settings were stored flat.
+    return stored.configs ? stored : { active: 'a4', configs: { a4: stored } };
   } catch {
-    return { ...DEFAULT_LABEL_CONFIG };
+    return { active: 'a4', configs: {} };
   }
 }
 
+// Each paper type keeps its own calibration, so print and Word download stay identical.
+export function loadLabelConfig(preset) {
+  const store = readStore();
+  const key = PRESETS[preset || store.active] ? preset || store.active : 'a4';
+  // feed: how the sheet sits in the printer, see pageLayout.
+  return { feed: 'exact', ...PRESETS[key].config, ...store.configs[key], preset: key };
+}
+
 export function saveLabelConfig(config) {
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  const store = readStore();
+  store.active = config.preset || 'a4';
+  store.configs[store.active] = config;
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(store));
+}
+
+// A label sheet is smaller than A4, and many printer drivers cannot be told its exact
+// size. 'left', 'center' and 'right' print on an A4 page instead and shift the labels
+// to where the sheet lies in the tray.
+export function pageLayout(config) {
+  const spare = Math.max(0, A4.width - config.pageWidthMm);
+  const offset = { left: 0, center: spare / 2, right: spare }[config.feed];
+  return offset === undefined
+    ? { pageWidthMm: config.pageWidthMm, pageHeightMm: config.pageHeightMm, marginLeftMm: config.marginLeftMm }
+    : { pageWidthMm: A4.width, pageHeightMm: A4.height, marginLeftMm: config.marginLeftMm + offset };
+}
+
+// Puts the block of labels in the middle of the sheet.
+export function centerLabels(config) {
+  const half = (page, size, count, gap) => Math.max(0, Math.round((page - count * size - (count - 1) * gap) * 5) / 10);
+  config.marginLeftMm = half(config.pageWidthMm, config.labelWidthMm, config.cols, config.gapXMm);
+  config.marginTopMm = half(config.pageHeightMm, config.labelHeightMm, config.rows, config.gapYMm);
 }
 
 // Sheet cells can come back as numbers, hence String().
@@ -74,8 +126,13 @@ export function renderLabelSheetsHTML(guests, config) {
   const sheets = chunk(guests, perSheet);
   if (!sheets.length) return '<p class="empty-state">Tidak ada tamu untuk dicetak.</p>';
 
-  // Without @page the print dialog stays on its own default orientation.
-  const pageRule = `<style>@page { size: ${config.pageWidthMm}mm ${config.pageHeightMm}mm; margin: 0; }</style>`;
+  // Without @page the print dialog stays on its own default orientation. The preview
+  // shows the sheet itself; only the printout is moved to where the printer expects it.
+  const page = pageLayout(config);
+  const pageRule = `<style>
+    @page { size: ${page.pageWidthMm}mm ${page.pageHeightMm}mm; margin: 0; }
+    @media print { .label-sheet { width: ${page.pageWidthMm}mm !important; padding-left: ${page.marginLeftMm}mm !important; } }
+  </style>`;
 
   return pageRule + sheets
     .map((sheetGuests) => `
