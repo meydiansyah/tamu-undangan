@@ -17,7 +17,7 @@ const SPREADSHEET_ID = '';
 function getSpreadsheet_() {
   const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
-    throw new Error('Spreadsheet tidak ditemukan — isi SPREADSHEET_ID di Code.gs jika project ini dibuat lewat script.google.com (bukan lewat Extensions > Apps Script dari dalam Sheet).');
+    throw new Error('Spreadsheet tidak ditemukan. Isi SPREADSHEET_ID di Code.gs jika project ini dibuat lewat script.google.com (bukan lewat Extensions > Apps Script dari dalam Sheet).');
   }
   return ss;
 }

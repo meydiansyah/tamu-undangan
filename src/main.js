@@ -1,6 +1,4 @@
 import { renderDashboard } from './views/dashboard.js';
-import { renderGuestForm } from './views/guestForm.js';
-import { renderScan } from './views/scan.js';
 import { renderGenerate } from './views/generate.js';
 import { renderSettings } from './views/settings.js';
 
@@ -11,9 +9,6 @@ const STAMP_SVG = `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org
 
 const routes = [
   { re: /^#\/$/, view: renderDashboard, params: () => ({}) },
-  { re: /^#\/tambah$/, view: renderGuestForm, params: () => ({}) },
-  { re: /^#\/edit\/([^/]+)$/, view: renderGuestForm, params: (m) => ({ id: decodeURIComponent(m[1]) }) },
-  { re: /^#\/scan$/, view: renderScan, params: () => ({}) },
   { re: /^#\/generate$/, view: renderGenerate, params: () => ({}) },
   { re: /^#\/settings$/, view: renderSettings, params: () => ({}) },
 ];
@@ -29,6 +24,7 @@ function renderShell() {
 }
 
 async function route() {
+  document.querySelectorAll('dialog').forEach((d) => d.remove());
   const appPassword = import.meta.env.VITE_APP_PASSWORD;
   const main = document.getElementById('main');
 

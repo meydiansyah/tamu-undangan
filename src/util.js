@@ -1,9 +1,56 @@
 export function toast(msg) {
   const el = document.createElement('div');
   el.className = 'toast';
+  el.setAttribute('role', 'status');
   el.textContent = msg;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  // An open <dialog> sits in the top layer; a toast on <body> would be hidden behind it.
+  (document.querySelector('dialog[open]') || document.body).appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+// Native <dialog>: focus trap, Escape, and focus return come with the browser.
+export function openModal({ title, body, wide = false }) {
+  const dlg = document.createElement('dialog');
+  dlg.className = wide ? 'modal modal--wide' : 'modal';
+  dlg.setAttribute('aria-labelledby', 'modal-title');
+  dlg.innerHTML = `
+    <div class="modal__head">
+      <h2 id="modal-title">${escapeHtml(title)}</h2>
+      <button type="button" class="modal__close" data-close aria-label="Tutup">✕</button>
+    </div>
+    ${body}
+  `;
+
+  let dirty = false;
+  let busy = false;
+  const close = () => {
+    if (dlg.open) dlg.close();
+    dlg.remove();
+  };
+  const tryClose = () => {
+    if (busy) return;
+    if (dirty && !confirm('Buang isian yang belum disimpan?')) return;
+    close();
+  };
+
+  dlg.addEventListener('input', () => { dirty = true; });
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); tryClose(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) tryClose(); });
+
+  document.body.appendChild(dlg);
+  dlg.showModal();
+
+  return {
+    el: dlg,
+    close,
+    tryClose,
+    markDirty: () => { dirty = true; },
+    setBusy(value) {
+      busy = value;
+      dlg.querySelectorAll('button').forEach((b) => { b.disabled = value; });
+    },
+  };
 }
 
 export function escapeHtml(str) {

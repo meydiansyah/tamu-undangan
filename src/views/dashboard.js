@@ -1,12 +1,20 @@
 import { api } from '../api.js';
-import { toast, escapeHtml, apiErrorMessage, errorCard } from '../util.js';
+import { toast, escapeHtml, apiErrorMessage, errorCard, openModal } from '../util.js';
 import { exportExcel, importExcel } from '../excel.js';
+import { downloadWord } from '../word.js';
+import { openGuestForm } from './guestForm.js';
 
 let activeCategory = 'Semua';
 let searchTerm = '';
+const selected = new Set();
+
+const categoriesOf = (rows) => [...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
 
 export async function renderDashboard(container) {
-  container.innerHTML = '<div class="empty-state">Memuat data…</div>';
+  // Refreshing after a save keeps the current table on screen instead of flashing a loader.
+  if (!container.querySelector('#table')) {
+    container.innerHTML = '<div class="empty-state">Memuat data…</div>';
+  }
   let rows;
   try {
     rows = await api().list();
@@ -14,14 +22,21 @@ export async function renderDashboard(container) {
     container.innerHTML = errorCard(apiErrorMessage(err));
     return;
   }
+
+  if (activeCategory !== 'Semua' && !categoriesOf(rows).includes(activeCategory)) activeCategory = 'Semua';
+  const ids = new Set(rows.map((r) => r.ID));
+  selected.forEach((id) => { if (!ids.has(id)) selected.delete(id); });
+
+  const scroll = container.querySelector('.guest-table-wrapper');
+  const [left, top] = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
   container.innerHTML = view(rows);
   wire(container, rows);
+  container.querySelector('.guest-table-wrapper')?.scrollTo(left, top);
 }
 
 function view(rows) {
   const total = rows.length;
   const printed = rows.filter((r) => r.SudahDicetak).length;
-  const categories = ['Semua', ...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
 
   return `
     <div class="mobile-summary-card">
@@ -32,49 +47,61 @@ function view(rows) {
         <div class="text-maroon"><b>${total - printed}</b><span>Belum</span></div>
       </div>
     </div>
-    
-    <a href="#/generate" class="fab-btn fab-btn--print" title="Cetak Label">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-4-4H8v8h8v-8z"/></svg>
+
+    <a href="#/generate" class="fab-btn fab-btn--print" title="Cetak Label" aria-label="Cetak Label">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-4-4H8v8h8v-8z"/></svg>
     </a>
-    <a href="#/tambah" class="fab-btn" title="Tambah Tamu">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m-7-7h14"/></svg>
-    </a>
+    <button type="button" class="fab-btn" id="add-guest" title="Tambah Tamu" aria-label="Tambah Tamu">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
+    </button>
 
     <div class="tabs" id="tabs">
-      ${categories.map((c) => `<button data-cat="${escapeHtml(c)}" class="${c === activeCategory ? 'active' : ''}">${escapeHtml(c)}</button>`).join('')}
+      ${['Semua', ...categoriesOf(rows)].map((c) => `<button type="button" data-cat="${escapeHtml(c)}" class="${c === activeCategory ? 'active' : ''}">${escapeHtml(c)}</button>`).join('')}
     </div>
     <div class="filter-row">
-      <input type="search" id="search" placeholder="Cari nama atau alamat…" value="${escapeHtml(searchTerm)}" />
-      <button class="btn btn--sm btn--ghost" id="export-excel" title="Ekspor ke Excel">⬇️ Ekspor</button>
-      <label class="btn btn--sm btn--ghost" style="margin:0; cursor:pointer;" title="Impor dari Excel">
-        ⬆️ Impor
-        <input type="file" id="import-excel" accept=".xlsx, .xls" hidden />
-      </label>
+      <input type="search" id="search" placeholder="Cari nama atau alamat…" aria-label="Cari nama atau alamat" value="${escapeHtml(searchTerm)}" />
+      <button type="button" class="btn btn--sm btn--ghost" id="download-word" title="Unduh semua tamu sebagai label Word">Unduh Word</button>
+      <button type="button" class="btn btn--sm btn--ghost" id="export-excel">Ekspor Excel</button>
+      <button type="button" class="btn btn--sm btn--ghost" id="import-btn">Impor Excel</button>
+      <input type="file" id="import-excel" accept=".xlsx, .xls" hidden />
     </div>
 
-    <div class="guest-table" id="table">${tableView(rows, categories)}</div>
+    <div class="bulk-bar" id="bulk-bar" hidden>
+      <b id="bulk-count" aria-live="polite"></b>
+      <button type="button" class="btn btn--sm btn--ghost" data-bulk="status">Ubah status</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-bulk="alamat">Ubah alamat</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-bulk="kategori">Ubah kategori</button>
+      <button type="button" class="btn btn--sm btn--maroon" data-bulk="hapus">Hapus</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-bulk="batal">Batal pilih</button>
+    </div>
+
+    <div id="table"></div>
   `;
 }
 
-function tableView(rows, categories = []) {
-  const filtered = rows.filter((r) => {
-    const matchCat = activeCategory === 'Semua' || r.Kategori === activeCategory;
-    const q = searchTerm.trim().toLowerCase();
-    const matchSearch = !q || `${r.Nama} ${r.Alamat}`.toLowerCase().includes(q);
-    return matchCat && matchSearch;
-  });
+function filterRows(rows) {
+  const q = searchTerm.trim().toLowerCase();
+  return rows.filter((r) => (activeCategory === 'Semua' || r.Kategori === activeCategory)
+    && (!q || `${r.Nama} ${r.Alamat}`.toLowerCase().includes(q)));
+}
+
+function tableView(rows) {
+  const filtered = filterRows(rows);
 
   if (!filtered.length) {
-    return `<div class="empty-state"><h3>Belum ada tamu di daftar ini</h3><p>Tambahkan tamu secara manual atau lewat pemindaian dokumen.</p></div>`;
+    return rows.length
+      ? '<div class="empty-state"><h3>Tidak ada tamu yang cocok</h3><p>Ubah kata pencarian atau pilih kategori lain.</p></div>'
+      : '<div class="empty-state"><h3>Belum ada tamu</h3><p>Tekan tombol + untuk menambah tamu, atau impor berkas Excel.</p></div>';
   }
 
+  const categories = categoriesOf(rows);
   return `
     <div class="guest-table-wrapper">
       <table class="spreadsheet-table">
         <thead>
           <tr>
-            <th>ID</th>
-            <th>Nama</th>
+            <th class="col-check"><label class="check"><input type="checkbox" id="select-all" aria-label="Pilih semua tamu yang tampil" /></label></th>
+            <th class="col-name">Nama</th>
             <th>Alamat</th>
             <th>Kategori</th>
             <th>Status</th>
@@ -82,7 +109,7 @@ function tableView(rows, categories = []) {
           </tr>
         </thead>
         <tbody>
-          ${filtered.map(r => rowView(r, categories)).join('')}
+          ${filtered.map((r) => rowView(r, categories)).join('')}
         </tbody>
       </table>
     </div>
@@ -90,53 +117,101 @@ function tableView(rows, categories = []) {
 }
 
 function rowView(r, categories) {
-  const catOptions = categories.filter(c => c !== 'Semua');
   const isTercetak = Boolean(r.SudahDicetak);
-  
+  const isSelected = selected.has(r.ID);
+  const id = escapeHtml(r.ID);
+
   return `
-    <tr>
-      <td class="guest-row__id" data-label="ID">${escapeHtml(String(r.ID).slice(0, 6))}</td>
-      <td class="guest-row__name editable-cell" contenteditable="true" data-id="${escapeHtml(r.ID)}" data-field="Nama" data-label="Nama" spellcheck="false" title="Klik untuk mengubah">${escapeHtml(r.Nama)}</td>
-      <td class="guest-row__meta editable-cell" contenteditable="true" data-id="${escapeHtml(r.ID)}" data-field="Alamat" data-label="Alamat" spellcheck="false" title="Klik untuk mengubah">${escapeHtml(r.Alamat)}</td>
-      <td data-label="Kategori">
-        <select class="pill-select cat-select" data-id="${escapeHtml(r.ID)}">
-          <option value="" ${!r.Kategori ? 'selected' : ''}>—</option>
-          ${catOptions.map(c => `<option value="${escapeHtml(c)}" ${r.Kategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+    <tr class="${isSelected ? 'is-selected' : ''}">
+      <td class="col-check"><label class="check"><input type="checkbox" class="row-check" data-id="${id}" ${isSelected ? 'checked' : ''} aria-label="Pilih ${escapeHtml(r.Nama)}" /></label></td>
+      <td class="col-name guest-row__name editable-cell" contenteditable="true" data-id="${id}" data-field="Nama" aria-label="Nama" spellcheck="false">${escapeHtml(r.Nama)}</td>
+      <td class="guest-row__meta editable-cell" contenteditable="true" data-id="${id}" data-field="Alamat" aria-label="Alamat" spellcheck="false">${escapeHtml(r.Alamat)}</td>
+      <td>
+        <select class="pill-select cat-select" data-id="${id}" aria-label="Kategori">
+          <option value="" ${!r.Kategori ? 'selected' : ''}>Tanpa kategori</option>
+          ${categories.map((c) => `<option value="${escapeHtml(c)}" ${r.Kategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           <option value="___new___">+ Kategori Baru...</option>
         </select>
       </td>
-      <td data-label="Status">
-        <select class="pill-select status-select ${isTercetak ? 'status-tercetak' : 'status-belum'}" data-id="${escapeHtml(r.ID)}">
+      <td>
+        <select class="pill-select status-select ${isTercetak ? 'status-tercetak' : 'status-belum'}" data-id="${id}" aria-label="Status">
           <option value="false" ${!isTercetak ? 'selected' : ''}>Belum</option>
           <option value="true" ${isTercetak ? 'selected' : ''}>Tercetak</option>
         </select>
       </td>
-      <td class="guest-row__actions">
-        <a class="btn btn--ghost btn--sm" href="#/edit/${encodeURIComponent(r.ID)}">Ubah</a>
-        <button class="btn btn--ghost btn--sm btn-delete" data-id="${escapeHtml(r.ID)}">Hapus</button>
+      <td>
+        <div class="guest-row__actions">
+          <button type="button" class="btn btn--ghost btn--sm btn-edit" data-id="${id}">Ubah</button>
+          <button type="button" class="btn btn--danger btn--sm btn-delete" data-id="${id}">Hapus</button>
+        </div>
       </td>
     </tr>
   `;
 }
 
+function syncSelection(container, rows) {
+  const visible = filterRows(rows);
+  const count = selected.size;
+  container.querySelector('#bulk-bar').hidden = !count;
+  container.querySelector('#bulk-count').textContent = `${count} dipilih`;
+  const all = container.querySelector('#select-all');
+  if (all) {
+    all.checked = count > 0 && count === visible.length;
+    all.indeterminate = count > 0 && count < visible.length;
+  }
+  container.querySelectorAll('.row-check').forEach((box) => {
+    box.checked = selected.has(box.dataset.id);
+    box.closest('tr').classList.toggle('is-selected', box.checked);
+  });
+}
+
+function paintTable(container, rows) {
+  // Bulk actions only ever touch rows that are on screen, so filtering drops hidden picks.
+  const visible = new Set(filterRows(rows).map((r) => r.ID));
+  selected.forEach((id) => { if (!visible.has(id)) selected.delete(id); });
+
+  container.querySelector('#table').innerHTML = tableView(rows);
+  wireRowActions(container, rows);
+  wireInlineEdits(container, rows);
+
+  container.querySelector('#select-all')?.addEventListener('change', (e) => {
+    visible.forEach((id) => (e.target.checked ? selected.add(id) : selected.delete(id)));
+    syncSelection(container, rows);
+  });
+  container.querySelectorAll('.row-check').forEach((box) => {
+    box.addEventListener('change', () => {
+      if (box.checked) selected.add(box.dataset.id);
+      else selected.delete(box.dataset.id);
+      syncSelection(container, rows);
+    });
+  });
+  syncSelection(container, rows);
+}
+
 function wire(container, rows) {
+  const refresh = () => renderDashboard(container);
+
   container.querySelectorAll('#tabs button').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeCategory = btn.dataset.cat;
-      const cats = ['Semua', ...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
-      container.querySelector('#table').innerHTML = tableView(rows, cats);
       container.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b === btn));
-      wireRowActions(container, rows);
-      wireInlineEdits(container, rows);
+      paintTable(container, rows);
     });
   });
 
   container.querySelector('#search').addEventListener('input', (e) => {
     searchTerm = e.target.value;
-    const cats = ['Semua', ...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
-    container.querySelector('#table').innerHTML = tableView(rows, cats);
-    wireRowActions(container, rows);
-    wireInlineEdits(container, rows);
+    paintTable(container, rows);
+  });
+
+  container.querySelector('#add-guest').addEventListener('click', () => {
+    openGuestForm({ rows, onSaved: refresh });
+  });
+
+  container.querySelector('#download-word').addEventListener('click', () => {
+    if (!rows.length) return toast('Belum ada data untuk diunduh');
+    downloadWord(rows);
+    toast(`Berkas Word berisi ${rows.length} label diunduh`);
   });
 
   container.querySelector('#export-excel').addEventListener('click', () => {
@@ -145,45 +220,166 @@ function wire(container, rows) {
   });
 
   const importInput = container.querySelector('#import-excel');
+  container.querySelector('#import-btn').addEventListener('click', () => importInput.click());
   importInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     container.innerHTML = '<div class="empty-state">Mengimpor data, mohon tunggu…</div>';
-    
+
     try {
       const parsedGuests = await importExcel(file);
       let successCount = 0;
-      
+
       // We process them sequentially. For large files, you'd want a bulk API
       for (const guest of parsedGuests) {
         if (guest.ID) {
           // Update existing
-          try { await api().update(guest.ID, guest); successCount++; } catch(e) {}
+          try { await api().update(guest.ID, guest); successCount++; } catch (e) {}
         } else {
           // Add new
-          try { await api().add(guest); successCount++; } catch(e) {}
+          try { await api().add(guest); successCount++; } catch (e) {}
         }
       }
-      
+
       toast(`Berhasil mengimpor ${successCount} tamu`);
-      renderDashboard(container);
     } catch (err) {
       toast(err.message);
-      renderDashboard(container);
     }
-    
-    importInput.value = ''; // Reset
+    refresh();
   });
 
-  wireRowActions(container, rows);
-  wireInlineEdits(container, rows);
+  container.querySelectorAll('[data-bulk]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.bulk === 'batal') {
+        selected.clear();
+        syncSelection(container, rows);
+        return;
+      }
+      openBulkModal(btn.dataset.bulk, rows, refresh);
+    });
+  });
+
+  paintTable(container, rows);
+}
+
+const BULK = {
+  status: {
+    title: 'Ubah status',
+    submit: 'Terapkan status',
+    done: 'Status diperbarui',
+    field: () => `
+      <label for="bulk-value">Status baru</label>
+      <select id="bulk-value" name="value">
+        <option value="true">Tercetak</option>
+        <option value="false">Belum</option>
+      </select>`,
+  },
+  alamat: {
+    title: 'Ubah alamat',
+    submit: 'Terapkan alamat',
+    done: 'Alamat diperbarui',
+    field: () => `
+      <label for="bulk-value">Alamat baru</label>
+      <textarea id="bulk-value" name="value" required></textarea>`,
+  },
+  kategori: {
+    title: 'Ubah kategori',
+    submit: 'Terapkan kategori',
+    done: 'Kategori diperbarui',
+    field: (rows) => `
+      <label for="bulk-value">Kategori baru</label>
+      <input id="bulk-value" name="value" list="bulk-kategori" placeholder="Kosongkan untuk menghapus kategori" />
+      <datalist id="bulk-kategori">${categoriesOf(rows).map((c) => `<option value="${escapeHtml(c)}">`).join('')}</datalist>`,
+  },
+  hapus: {
+    title: 'Hapus tamu',
+    submit: 'Hapus',
+    done: 'Tamu dihapus',
+    field: () => '',
+  },
+};
+
+function openBulkModal(kind, rows, refresh) {
+  const spec = BULK[kind];
+  const targets = rows.filter((r) => selected.has(r.ID));
+  const names = targets.slice(0, 5).map((r) => r.Nama).join(', ');
+  const rest = targets.length > 5 ? `, dan ${targets.length - 5} lainnya` : '';
+  const isDelete = kind === 'hapus';
+
+  const modal = openModal({
+    title: spec.title,
+    body: `
+      <p class="modal__lead">${targets.length} tamu: ${escapeHtml(names + rest)}.${isDelete ? ' <strong>Data yang dihapus tidak bisa dikembalikan.</strong>' : ''}</p>
+      <form>
+        ${isDelete ? '' : `<div class="field">${spec.field(rows)}</div>`}
+        <p class="modal__progress" role="status"></p>
+        <div class="form-actions">
+          <button type="submit" class="btn ${isDelete ? 'btn--maroon' : ''}">${isDelete ? `Hapus ${targets.length} tamu` : spec.submit}</button>
+          <button type="button" class="btn btn--ghost" data-close ${isDelete ? 'autofocus' : ''}>Batal</button>
+        </div>
+      </form>
+    `,
+  });
+
+  modal.el.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = String(new FormData(e.target).get('value') ?? '').trim();
+    const progress = modal.el.querySelector('.modal__progress');
+    modal.setBusy(true);
+    progress.textContent = 'Menyimpan…';
+
+    const failed = await applyBulk(kind, targets.map((r) => r.ID), value, (n) => {
+      progress.textContent = `Menyimpan ${n}/${targets.length}…`;
+    });
+
+    modal.close();
+    // Rows that failed stay selected so the action can be retried.
+    selected.clear();
+    failed.forEach((id) => selected.add(id));
+    toast(failed.length
+      ? `${targets.length - failed.length} berhasil, ${failed.length} gagal. Baris yang gagal masih terpilih.`
+      : `${spec.done} (${targets.length} tamu)`);
+    refresh();
+  });
+}
+
+async function applyBulk(kind, ids, value, onProgress) {
+  // The backend already marks many rows as printed in a single request.
+  if (kind === 'status' && value === 'true') {
+    try {
+      await api().markPrinted(ids);
+      return [];
+    } catch {
+      return ids;
+    }
+  }
+
+  const patch = {
+    status: { SudahDicetak: false, DicetakPada: '' },
+    alamat: { Alamat: value },
+    kategori: { Kategori: value },
+  }[kind];
+
+  // ponytail: one request per row, in order (Apps Script drops concurrent writes),
+  // about 1-2 s per row. Add a bulk action to Code.gs if large batches get too slow.
+  const failed = [];
+  for (const [i, id] of ids.entries()) {
+    onProgress(i + 1);
+    try {
+      if (kind === 'hapus') await api().remove(id);
+      else await api().update(id, patch);
+    } catch {
+      failed.push(id);
+    }
+  }
+  return failed;
 }
 
 function wireInlineEdits(container, rows) {
   const cells = container.querySelectorAll('.editable-cell');
-  
-  cells.forEach(cell => {
+
+  cells.forEach((cell) => {
     // Prevent line breaks, treat Enter as Save
     cell.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -192,24 +388,24 @@ function wireInlineEdits(container, rows) {
       }
     });
 
-    cell.addEventListener('blur', async (e) => {
+    cell.addEventListener('blur', async () => {
       const id = cell.dataset.id;
       const field = cell.dataset.field;
       const newValue = cell.innerText.trim();
-      
-      const guest = rows.find(r => r.ID === id);
+
+      const guest = rows.find((r) => r.ID === id);
       if (!guest) return;
-      
-      const oldValue = guest[field] || '';
-      
+
+      const oldValue = String(guest[field] ?? '');
+
       if (newValue !== oldValue) {
         try {
           const patch = { [field]: newValue };
           // Optimistic UI update
-          guest[field] = newValue; 
-          
+          guest[field] = newValue;
+
           await api().update(id, patch);
-          
+
           // Visual feedback
           cell.style.transition = 'none';
           cell.style.backgroundColor = '#d4edda'; // light green
@@ -217,7 +413,6 @@ function wireInlineEdits(container, rows) {
             cell.style.transition = 'background 0.5s';
             cell.style.backgroundColor = '';
           }, 300);
-          
         } catch (err) {
           toast(apiErrorMessage(err));
           // Revert on error
@@ -229,11 +424,11 @@ function wireInlineEdits(container, rows) {
   });
 
   // Wire Category Dropdowns
-  container.querySelectorAll('.cat-select').forEach(select => {
-    select.addEventListener('change', async (e) => {
+  container.querySelectorAll('.cat-select').forEach((select) => {
+    select.addEventListener('change', async () => {
       const id = select.dataset.id;
       let newValue = select.value;
-      const guest = rows.find(r => r.ID === id);
+      const guest = rows.find((r) => r.ID === id);
       if (!guest) return;
 
       if (newValue === '___new___') {
@@ -248,41 +443,31 @@ function wireInlineEdits(container, rows) {
       }
 
       try {
-        guest.Kategori = newValue;
         await api().update(id, { Kategori: newValue });
         toast('Kategori diperbarui');
         renderDashboard(container); // Re-render to update tabs and lists
       } catch (err) {
+        select.value = guest.Kategori || '';
         toast(apiErrorMessage(err));
       }
     });
   });
 
   // Wire Status Dropdowns
-  container.querySelectorAll('.status-select').forEach(select => {
-    select.addEventListener('change', async (e) => {
+  container.querySelectorAll('.status-select').forEach((select) => {
+    select.addEventListener('change', async () => {
       const id = select.dataset.id;
       const isPrinted = select.value === 'true';
-      const guest = rows.find(r => r.ID === id);
+      const guest = rows.find((r) => r.ID === id);
       if (!guest) return;
 
       try {
-        if (isPrinted) {
-          guest.SudahDicetak = true;
-          guest.DicetakPada = new Date().toISOString();
-          await api().update(id, { SudahDicetak: true, DicetakPada: guest.DicetakPada });
-        } else {
-          guest.SudahDicetak = false;
-          guest.DicetakPada = '';
-          await api().update(id, { SudahDicetak: false, DicetakPada: '' });
-        }
-        
-        // Update class styling immediately
-        select.className = `pill-select status-select ${isPrinted ? 'status-tercetak' : 'status-belum'}`;
+        await api().update(id, {
+          SudahDicetak: isPrinted,
+          DicetakPada: isPrinted ? new Date().toISOString() : '',
+        });
         toast('Status diperbarui');
-        
-        // Slightly delay re-render so it doesn't jarringly lose focus
-        setTimeout(() => renderDashboard(container), 300);
+        renderDashboard(container);
       } catch (err) {
         toast(apiErrorMessage(err));
         select.value = guest.SudahDicetak ? 'true' : 'false';
@@ -292,6 +477,13 @@ function wireInlineEdits(container, rows) {
 }
 
 function wireRowActions(container, rows) {
+  container.querySelectorAll('.btn-edit').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const guest = rows.find((r) => r.ID === btn.dataset.id);
+      openGuestForm({ rows, guest, onSaved: () => renderDashboard(container) });
+    });
+  });
+
   container.querySelectorAll('.btn-delete').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.id;

@@ -1,68 +1,62 @@
 import { api } from '../api.js';
-import { toast, escapeHtml, apiErrorMessage, errorCard } from '../util.js';
+import { toast, escapeHtml, apiErrorMessage, openModal } from '../util.js';
+import { openScanModal } from './scan.js';
 
-export async function renderGuestForm(container, { id } = {}) {
-  container.innerHTML = '<div class="empty-state">Memuat…</div>';
-  let rows;
-  try {
-    rows = await api().list();
-  } catch (err) {
-    container.innerHTML = errorCard(apiErrorMessage(err));
-    return;
-  }
+export function openGuestForm({ rows, guest, onSaved }) {
   const categories = [...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
-  const existing = id ? rows.find((r) => r.ID === id) : null;
 
-  container.innerHTML = `
-
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
-      <h2 style="margin:0;">${existing ? 'Ubah Tamu' : 'Tambah Tamu'}</h2>
-      ${!existing ? `<a href="#/scan" class="btn btn--ghost btn--sm" style="border-radius:999px;">📷 Scan Dokumen</a>` : ''}
-    </div>
-    <form class="card" id="guest-form">
-      <div class="field">
-        <label for="nama">Nama</label>
-        <input id="nama" name="Nama" required value="${escapeHtml(existing?.Nama || '')}" />
-      </div>
-      <div class="field-row">
-        <div class="field" style="grid-column: 1 / -1;">
+  const modal = openModal({
+    title: guest ? 'Ubah Tamu' : 'Tambah Tamu',
+    body: `
+      ${guest ? '' : '<button type="button" class="btn btn--ghost btn--sm" id="open-scan" style="margin-bottom:16px;">Pindai dari dokumen</button>'}
+      <form>
+        <div class="field">
+          <label for="nama">Nama</label>
+          <input id="nama" name="Nama" required autofocus value="${escapeHtml(guest?.Nama)}" />
+        </div>
+        <div class="field">
           <label for="kategori">Kategori</label>
-          <input id="kategori" name="Kategori" list="kategori-list" value="${escapeHtml(existing?.Kategori || '')}" placeholder="Keluarga, Kolega, VIP…" />
+          <input id="kategori" name="Kategori" list="kategori-list" value="${escapeHtml(guest?.Kategori)}" placeholder="Keluarga, Kolega, VIP…" />
           <datalist id="kategori-list">${categories.map((c) => `<option value="${escapeHtml(c)}">`).join('')}</datalist>
         </div>
-        <label for="alamat">Alamat</label>
-        <textarea id="alamat" name="Alamat">${escapeHtml(existing?.Alamat || '')}</textarea>
-      </div>
-      <div class="field">
-        <label for="catatan">Catatan (opsional)</label>
-        <textarea id="catatan" name="Catatan">${escapeHtml(existing?.Catatan || '')}</textarea>
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn">Simpan</button>
-        <a class="btn btn--ghost" href="#/">Batal</a>
-      </div>
-    </form>
-  `;
+        <div class="field">
+          <label for="alamat">Alamat</label>
+          <textarea id="alamat" name="Alamat">${escapeHtml(guest?.Alamat)}</textarea>
+        </div>
+        <div class="field">
+          <label for="catatan">Catatan (opsional)</label>
+          <textarea id="catatan" name="Catatan">${escapeHtml(guest?.Catatan)}</textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn">Simpan</button>
+          <button type="button" class="btn btn--ghost" data-close>Batal</button>
+        </div>
+      </form>
+    `,
+  });
 
-  container.querySelector('#guest-form').addEventListener('submit', async (e) => {
+  modal.el.querySelector('#open-scan')?.addEventListener('click', () => {
+    modal.tryClose();
+    if (!modal.el.isConnected) openScanModal({ onSaved });
+  });
+
+  modal.el.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const payload = {
-      Nama: fd.get('Nama').trim(),
-      Kategori: fd.get('Kategori').trim(),
-      Alamat: fd.get('Alamat').trim(),
-      Catatan: fd.get('Catatan').trim(),
-    };
+    const payload = Object.fromEntries(
+      ['Nama', 'Kategori', 'Alamat', 'Catatan'].map((key) => [key, fd.get(key).trim()]),
+    );
+    if (!payload.Nama) return toast('Nama wajib diisi');
+
+    modal.setBusy(true);
     try {
-      if (existing) {
-        await api().update(existing.ID, payload);
-        toast('Perubahan disimpan');
-      } else {
-        await api().add(payload);
-        toast('Tamu ditambahkan');
-      }
-      location.hash = '#/';
+      if (guest) await api().update(guest.ID, payload);
+      else await api().add(payload);
+      modal.close();
+      toast(guest ? 'Perubahan disimpan' : 'Tamu ditambahkan');
+      onSaved();
     } catch (err) {
+      modal.setBusy(false);
       toast(apiErrorMessage(err));
     }
   });
