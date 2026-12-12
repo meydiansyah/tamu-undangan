@@ -545,8 +545,10 @@ input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus
 .stepper .btn { padding: 0; width: var(--control-h); flex: none; font-size: 1.1rem; }
 .stepper .btn:first-child { border-radius: var(--control-radius) 0 0 var(--control-radius); }
 .stepper .btn:last-child { border-radius: 0 var(--control-radius) var(--control-radius) 0; }
-.stepper input {
+.stepper input[type="number"] { /* the attribute outranks the shared input style */
   width: 100%;
+  padding-left: 2px;
+  padding-right: 2px;
   text-align: center;
   border-radius: 0;
   border-left: none;
@@ -602,8 +604,8 @@ input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus
   justify-content: center;
   text-align: center;
 }
-.label-cell b { display: block; font-size: 10.5pt; }
-.label-cell small { color: #444; margin-top: 2px; }
+.label-cell b { display: block; font-size: var(--name-size, 10.5pt); }
+.label-cell small { font-size: var(--address-size, 9pt); color: #444; margin-top: 2px; }
 
 /* ---------- settings ---------- */
 .chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

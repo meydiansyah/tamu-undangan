@@ -16,12 +16,14 @@ const paragraph = (text, halfPoints, extra = '') => `<w:p><w:pPr><w:jc w:val="ce
 
 const EMPTY = '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
 
-function cell(width, guest, isGap) {
+function cell(width, guest, isGap, config) {
   const margins = isGap ? '<w:tcMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>' : '';
   let content = EMPTY;
   if (guest) {
     const { name, address } = labelText(guest);
-    content = paragraph(name, 21, '<w:b/>') + paragraph(address, 18, '<w:color w:val="444444"/>');
+    // Word measures type in half points.
+    content = paragraph(name, Math.round(config.nameFontPt * 2), '<w:b/>')
+      + paragraph(address, Math.round(config.addressFontPt * 2), '<w:color w:val="444444"/>');
   }
   return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${margins}<w:vAlign w:val="center"/></w:tcPr>${content}</w:tc>`;
 }
@@ -40,7 +42,7 @@ function sheetTable(guests, config) {
 
   const rows = chunk(guests, config.cols).map((line) => row(
     twips(config.labelHeightMm),
-    widths.map((w, i) => (i % 2 ? cell(w, null, true) : cell(w, line[i / 2]))).join(''),
+    widths.map((w, i) => (i % 2 ? cell(w, null, true) : cell(w, line[i / 2], false, config))).join(''),
   ));
   const gapRow = row(twips(config.gapYMm), widths.map((w) => cell(w, null, true)).join(''));
 

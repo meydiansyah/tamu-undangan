@@ -15,27 +15,30 @@ export const DEFAULT_LABEL_CONFIG = {
   gapYMm: 3,
   marginTopMm: 12,
   marginLeftMm: 8,
+  nameFontPt: 10.5,
+  addressFontPt: 9,
 };
 
-// Undangan label No. 103: 64 x 32 mm, 12 per sheet (2 x 6). The sheet size and the
-// gaps differ per brand and are not published, so these are starting values to be
-// measured with a ruler on the print page.
+// Undangan label No. 103: 63 x 33 mm, 12 per landscape sheet (3 x 4). The sheet size and
+// the gaps are not on the package, so these are starting values to be measured with a
+// ruler on the print page.
 const NO103_CONFIG = {
-  pageWidthMm: 140,
-  pageHeightMm: 210,
-  cols: 2,
-  rows: 6,
-  labelWidthMm: 64,
-  labelHeightMm: 32,
+  ...DEFAULT_LABEL_CONFIG,
+  pageWidthMm: 200,
+  pageHeightMm: 145,
+  cols: 3,
+  rows: 4,
+  labelWidthMm: 63,
+  labelHeightMm: 33,
   gapXMm: 2,
   gapYMm: 2,
-  marginTopMm: 4,
-  marginLeftMm: 5,
+  marginTopMm: 3.5,
+  marginLeftMm: 3.5,
 };
 
 export const PRESETS = {
   a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
-  no103: { name: 'Label No. 103 (64 × 32)', config: NO103_CONFIG },
+  label103: { name: 'Label No. 103 (63 × 33)', config: NO103_CONFIG },
 };
 
 const DEFAULT_ALAMAT = '-Di Tempat';
@@ -143,6 +146,8 @@ export function renderLabelSheetsHTML(guests, config) {
         grid-auto-rows: ${config.labelHeightMm}mm;
         gap: ${config.gapYMm}mm ${config.gapXMm}mm;
         padding: ${config.marginTopMm}mm 0 0 ${config.marginLeftMm}mm;
+        --name-size: ${config.nameFontPt}pt;
+        --address-size: ${config.addressFontPt}pt;
       ">
         ${sheetGuests.map(labelCellHTML).join('')}
       </div>

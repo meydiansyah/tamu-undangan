@@ -33,7 +33,16 @@ const NUDGES = [
   ['marginLeftMm', 0.5, '→', 'Geser ke kanan'],
 ];
 
-const FIELDS = [...COUNTS, ...SIZES, ...PAPER];
+const FONTS = [['nameFontPt', 'Nama'], ['addressFontPt', 'Alamat']];
+
+const FIELDS = [...COUNTS, ...SIZES, ...PAPER, ...FONTS];
+// What the − and + buttons move by, and the range that is accepted.
+const LIMITS = {
+  cols: { step: 1, min: 1, max: 20 },
+  rows: { step: 1, min: 1, max: 30 },
+  nameFontPt: { step: 0.5, min: 6, max: 24 },
+  addressFontPt: { step: 0.5, min: 6, max: 24 },
+};
 const PX_PER_MM = 96 / 25.4;
 
 export async function renderGenerate(container) {
@@ -49,6 +58,16 @@ export async function renderGenerate(container) {
   const config = loadLabelConfig();
   const isA4 = () => config.preset === 'a4';
   const isLandscape = () => config.pageWidthMm > config.pageHeightMm;
+
+  const stepper = ([key, label]) => `
+    <div class="field">
+      <label for="f-${key}">${label}</label>
+      <div class="stepper">
+        <button type="button" class="btn btn--ghost" data-step="-1" data-for="${key}" aria-label="Kurangi ${label.toLowerCase()}">−</button>
+        <input id="f-${key}" name="${key}" type="number" inputmode="decimal" min="${LIMITS[key].min}" max="${LIMITS[key].max}" step="${LIMITS[key].step}" />
+        <button type="button" class="btn btn--ghost" data-step="1" data-for="${key}" aria-label="Tambah ${label.toLowerCase()}">+</button>
+      </div>
+    </div>`;
 
   const orientationOption = (value, label) => `
     <label class="segment">
@@ -86,17 +105,16 @@ export async function renderGenerate(container) {
           <fieldset>
             <legend>Label per lembar</legend>
             <div class="print-pair">
-              ${COUNTS.map(([key, label]) => `
-                <div class="field">
-                  <label for="f-${key}">${label}</label>
-                  <div class="stepper">
-                    <button type="button" class="btn btn--ghost" data-step="-1" data-for="${key}" aria-label="Kurangi ${label.toLowerCase()}">−</button>
-                    <input id="f-${key}" name="${key}" type="number" inputmode="numeric" min="1" step="1" />
-                    <button type="button" class="btn btn--ghost" data-step="1" data-for="${key}" aria-label="Tambah ${label.toLowerCase()}">+</button>
-                  </div>
-                </div>`).join('')}
+              ${COUNTS.map(stepper).join('')}
             </div>
             <p class="print-summary" id="summary" aria-live="polite"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Ukuran huruf (pt)</legend>
+            <div class="print-pair">
+              ${FONTS.map(stepper).join('')}
+            </div>
           </fieldset>
 
           <fieldset data-only="label">
@@ -215,6 +233,8 @@ export async function renderGenerate(container) {
     // Zero is fine for gaps and margins; zero columns or sizes would break the sheet.
     const isSpacing = key.startsWith('gap') || key.startsWith('margin');
     if (value === '' || n < 0 || (!n && !isSpacing)) return;
+    // A number still being typed ("1" on the way to "12") waits until it is in range.
+    if (LIMITS[key] && (n < LIMITS[key].min || n > LIMITS[key].max)) return;
     config[key] = key === 'cols' || key === 'rows' ? Math.ceil(n) : n;
     update();
   });
@@ -227,7 +247,8 @@ export async function renderGenerate(container) {
   form.querySelectorAll('[data-step]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.for;
-      config[key] = Math.max(1, config[key] + Number(btn.dataset.step));
+      const { step, min, max } = LIMITS[key];
+      config[key] = Math.min(max, Math.max(min, config[key] + step * Number(btn.dataset.step)));
       form.elements[key].value = config[key];
       update();
     });
