@@ -19,27 +19,29 @@ export const DEFAULT_LABEL_CONFIG = {
   addressFontPt: 9,
 };
 
-// Undangan label No. 103: 63 x 33 mm, 12 per landscape sheet (3 x 4). The sheet size and
-// the gaps are not on the package, so these are starting values to be measured with a
-// ruler on the print page.
-const NO103_CONFIG = {
+// Combo undangan label No. 103, the brand in use: 64 x 32 mm, 12 per landscape sheet
+// (3 x 4). Sheet size and pitch (66 x 33.5 mm) are the user's reference figures, not a
+// maker's drawing, so a test print on plain paper still comes first.
+const COMBO103_CONFIG = {
   ...DEFAULT_LABEL_CONFIG,
   pageWidthMm: 200,
-  pageHeightMm: 145,
+  pageHeightMm: 137,
   cols: 3,
   rows: 4,
-  labelWidthMm: 63,
-  labelHeightMm: 33,
+  labelWidthMm: 64,
+  labelHeightMm: 32,
   gapXMm: 2,
-  gapYMm: 2,
-  marginTopMm: 3.5,
-  marginLeftMm: 3.5,
+  gapYMm: 1.5,
+  marginTopMm: 2,
+  marginLeftMm: 2,
 };
 
 export const PRESETS = {
+  combo103: { name: 'Combo No. 103 (64 × 32)', config: COMBO103_CONFIG },
   a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
-  label103: { name: 'Label No. 103 (63 × 33)', config: NO103_CONFIG },
 };
+
+const DEFAULT_PRESET = 'combo103';
 
 const DEFAULT_ALAMAT = '-Di Tempat';
 const CONFIG_KEY = 'tamu.labelConfig';
@@ -49,23 +51,23 @@ function readStore() {
   try {
     const stored = JSON.parse(localStorage.getItem(CONFIG_KEY)) || {};
     // Before presets existed the A4 settings were stored flat.
-    return stored.configs ? stored : { active: 'a4', configs: { a4: stored } };
+    return stored.configs ? stored : { active: DEFAULT_PRESET, configs: { a4: stored } };
   } catch {
-    return { active: 'a4', configs: {} };
+    return { active: DEFAULT_PRESET, configs: {} };
   }
 }
 
 // Each paper type keeps its own calibration, so print and Word download stay identical.
 export function loadLabelConfig(preset) {
   const store = readStore();
-  const key = PRESETS[preset || store.active] ? preset || store.active : 'a4';
+  const key = PRESETS[preset || store.active] ? preset || store.active : DEFAULT_PRESET;
   // feed: how the sheet sits in the printer, see pageLayout.
   return { feed: 'exact', ...PRESETS[key].config, ...store.configs[key], preset: key };
 }
 
 export function saveLabelConfig(config) {
   const store = readStore();
-  store.active = config.preset || 'a4';
+  store.active = config.preset || DEFAULT_PRESET;
   store.configs[store.active] = config;
   localStorage.setItem(CONFIG_KEY, JSON.stringify(store));
 }
