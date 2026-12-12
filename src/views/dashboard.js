@@ -330,7 +330,7 @@ function openBulkModal(kind, rows, refresh) {
     progress.textContent = 'Menyimpan…';
 
     const failed = await applyBulk(kind, targets.map((r) => r.ID), value, (n) => {
-      progress.textContent = `Menyimpan ${n}/${targets.length}…`;
+      progress.textContent = `Skrip spreadsheet versi lama, menyimpan satu per satu ${n}/${targets.length}…`;
     });
 
     modal.close();
@@ -345,8 +345,23 @@ function openBulkModal(kind, rows, refresh) {
 }
 
 async function applyBulk(kind, ids, value, onProgress) {
-  // The backend already marks many rows as printed in a single request.
-  if (kind === 'status' && value === 'true') {
+  const printed = value === 'true';
+  const patch = {
+    status: { SudahDicetak: printed, DicetakPada: printed ? new Date().toISOString() : '' },
+    alamat: { Alamat: value },
+    kategori: { Kategori: value },
+  }[kind]; // undefined for 'hapus'
+
+  try {
+    if (kind === 'hapus') await api().removeMany(ids);
+    else await api().updateMany(ids, patch);
+    return [];
+  } catch (err) {
+    // Only an Apps Script deployment from before the batch actions gets the slow path.
+    if (!String(err?.message).includes('Aksi tidak dikenal')) return ids;
+  }
+
+  if (patch?.SudahDicetak) {
     try {
       await api().markPrinted(ids);
       return [];
@@ -355,14 +370,7 @@ async function applyBulk(kind, ids, value, onProgress) {
     }
   }
 
-  const patch = {
-    status: { SudahDicetak: false, DicetakPada: '' },
-    alamat: { Alamat: value },
-    kategori: { Kategori: value },
-  }[kind];
-
-  // ponytail: one request per row, in order (Apps Script drops concurrent writes),
-  // about 1-2 s per row. Add a bulk action to Code.gs if large batches get too slow.
+  // One request per row, in order: Apps Script drops concurrent writes.
   const failed = [];
   for (const [i, id] of ids.entries()) {
     onProgress(i + 1);

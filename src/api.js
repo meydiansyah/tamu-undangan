@@ -51,6 +51,14 @@ const mockApi = {
   async remove(id) {
     writeMock(readMock().filter((r) => r.ID !== id));
   },
+  async updateMany(ids, patch) {
+    const wanted = new Set(ids);
+    writeMock(readMock().map((r) => (wanted.has(r.ID) ? { ...r, ...patch } : r)));
+  },
+  async removeMany(ids) {
+    const wanted = new Set(ids);
+    writeMock(readMock().filter((r) => !wanted.has(r.ID)));
+  },
   async markPrinted(ids) {
     const rows = readMock();
     const now = new Date().toISOString();
@@ -93,6 +101,8 @@ function remoteApi(url) {
     update: (id, patch) => post(url, { action: 'update', ID: id, ...patch }),
     remove: (id) => post(url, { action: 'delete', ID: id }),
     markPrinted: (ids) => post(url, { action: 'markPrinted', ids }),
+    updateMany: (ids, patch) => post(url, { action: 'bulkUpdate', ids, patch }),
+    removeMany: (ids) => post(url, { action: 'bulkDelete', ids }),
   };
 }
 

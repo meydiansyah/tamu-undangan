@@ -15,6 +15,8 @@
 Sheet tab bernama `TamuUndangan` akan dibuat otomatis (beserta header kolom) saat pertama kali diakses jika belum ada.
 
 ## Update kode nanti
+Aksi massal (ubah/hapus banyak tamu) butuh `Code.gs` terbaru. Selama deployment masih versi lama, aplikasi menyimpan satu per satu dan jauh lebih lambat.
+
 Kalau `Code.gs` diubah lagi, ulangi dari langkah 5 tapi pilih **Manage deployments → Edit → New version** supaya URL yang sama tetap berlaku (deployment baru menghasilkan URL baru).
 
 ## Error "blocked by CORS policy" di browser

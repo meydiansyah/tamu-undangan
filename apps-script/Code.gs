@@ -73,17 +73,25 @@ function doPost(e) {
   } catch (err) {
     return jsonOut_({ error: 'Body tidak valid' });
   }
+  // One writer at a time: the batch actions read row numbers first and write after,
+  // so rows must not shift in between.
+  const lock = LockService.getScriptLock();
   try {
+    lock.waitLock(30000);
     const sheet = getSheet_();
     switch (body.action) {
       case 'add': return jsonOut_(addRow_(sheet, body));
       case 'update': return jsonOut_(updateRow_(sheet, body));
       case 'delete': return jsonOut_(deleteRow_(sheet, body));
       case 'markPrinted': return jsonOut_(markPrinted_(sheet, body));
+      case 'bulkUpdate': return jsonOut_(bulkUpdate_(sheet, body.ids, body.patch));
+      case 'bulkDelete': return jsonOut_(bulkDelete_(sheet, body.ids));
       default: return jsonOut_({ error: 'Aksi tidak dikenal' });
     }
   } catch (err) {
     return jsonOut_({ error: String(err) });
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -114,19 +122,48 @@ function deleteRow_(sheet, body) {
 }
 
 function markPrinted_(sheet, body) {
-  const values = sheet.getDataRange().getValues();
-  const now = new Date().toISOString();
   const ids = body.ids === 'all-unprinted'
-    ? values.slice(1).filter((r) => r[0] && r[6] !== true && r[6] !== 'TRUE').map((r) => r[0])
+    ? sheet.getDataRange().getValues().slice(1)
+      .filter((r) => r[0] && r[6] !== true && r[6] !== 'TRUE').map((r) => r[0])
     : (body.ids || []);
-  const idSet = new Set(ids);
-  const updated = [];
+  return bulkUpdate_(sheet, ids, { SudahDicetak: true, DicetakPada: new Date().toISOString() });
+}
+
+// Sheet row numbers (1-indexed, header is row 1) of the given IDs, top to bottom.
+function findRows_(sheet, ids) {
+  const wanted = new Set(ids || []);
+  const values = sheet.getDataRange().getValues();
+  const found = [];
   for (let i = 1; i < values.length; i++) {
-    if (idSet.has(values[i][0])) {
-      sheet.getRange(i + 1, 7).setValue(true);
-      sheet.getRange(i + 1, 9).setValue(now);
-      updated.push(values[i][0]);
-    }
+    if (wanted.has(values[i][0])) found.push({ row: i + 1, id: values[i][0] });
   }
-  return { updated };
+  return found;
+}
+
+// Puts the same values on many rows with one write per column, not one per cell.
+function bulkUpdate_(sheet, ids, patch) {
+  const found = findRows_(sheet, ids);
+  if (found.length) {
+    HEADERS.forEach((h, i) => {
+      if (h === 'ID' || !patch || patch[h] === undefined) return;
+      const column = String.fromCharCode(65 + i);
+      sheet.getRangeList(found.map((f) => column + f.row)).setValue(patch[h]);
+    });
+  }
+  return { updated: found.map((f) => f.id) };
+}
+
+// Deletes neighbouring rows together, working from the bottom so numbers above stay valid.
+function bulkDelete_(sheet, ids) {
+  const rows = findRows_(sheet, ids).map((f) => f.row);
+  // Sheets refuses to delete every non-frozen row, so keep a spare one.
+  if (rows.length && rows.length >= sheet.getMaxRows() - 1) sheet.insertRowAfter(sheet.getMaxRows());
+  let end = rows.length - 1;
+  while (end >= 0) {
+    let start = end;
+    while (start > 0 && rows[start - 1] === rows[start] - 1) start--;
+    sheet.deleteRows(rows[start], end - start + 1);
+    end = start - 1;
+  }
+  return { deleted: rows.length };
 }
