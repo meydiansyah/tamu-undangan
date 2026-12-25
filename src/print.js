@@ -19,25 +19,25 @@ export const DEFAULT_LABEL_CONFIG = {
   addressFontPt: 9,
 };
 
-// Combo undangan label No. 103, the brand in use: 64 x 32 mm, 12 per landscape sheet
-// (3 x 4). Sheet size and pitch (66 x 33.5 mm) are the user's reference figures, not a
-// maker's drawing, so a test print on plain paper still comes first.
+// Combo undangan label No. 103, the brand in use: 12 per landscape sheet (3 x 4). The
+// label size, 63 x 23.2 mm, is the user's own measurement. The row pitch (height + gapY)
+// stays at 33.8 mm, corrected against a photo of a test print: change the two together.
 const COMBO103_CONFIG = {
   ...DEFAULT_LABEL_CONFIG,
   pageWidthMm: 200,
   pageHeightMm: 137,
   cols: 3,
   rows: 4,
-  labelWidthMm: 64,
-  labelHeightMm: 32,
-  gapXMm: 2,
-  gapYMm: 1.5,
+  labelWidthMm: 63,
+  labelHeightMm: 23.2,
+  gapXMm: 1,
+  gapYMm: 10.6,
   marginTopMm: 2,
   marginLeftMm: 2,
 };
 
 export const PRESETS = {
-  combo103: { name: 'Combo No. 103 (64 × 32)', config: COMBO103_CONFIG },
+  combo103: { name: 'Combo No. 103 (63 × 23,2)', config: COMBO103_CONFIG },
   a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
 };
 
