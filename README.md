@@ -20,7 +20,7 @@ Ikuti `apps-script/README.md` untuk deploy backend, lalu tempel URL Web App di h
 - **Buku Tamu** — daftar tamu dengan tab kategori, pencarian alamat/nama, tanda "Tercetak / Belum" bergaya cap tinta.
 - **Tambah Tamu** — form manual.
 - **Scan Dokumen** — foto dokumen → pembacaan otomatis (Tesseract.js) → form terisi untuk dikoreksi manual sebelum disimpan.
-- **Cetak Label** — memilih kategori (atau semua), lalu mencetak tamu yang *belum* dicetak ke lembar label (grid label dapat disetel), lalu menandainya tercetak. Gunakan dialog cetak browser → "Simpan sebagai PDF" untuk hasil PDF.
+- **Cetak Label** — memilih kategori (atau semua), lalu mencetak tamu yang *belum* dicetak ke lembar label, tiap kategori mulai di lembar baru (grid label dapat disetel), lalu menandainya tercetak. Gunakan dialog cetak browser → "Simpan sebagai PDF" untuk hasil PDF.
 - **Unduh Word / Excel** — dari daftar maupun halaman Cetak Label, berisi semua tamu di kategori yang dipilih.
 - **Pengaturan** — sambungan spreadsheet, daftar kategori yang sedang dipakai.
 

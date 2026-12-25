@@ -13,26 +13,22 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Cache-first shell, network fallback + opportunistic cache refresh.
-// Apps Script API calls (cross-origin) are left untouched — the app is
-// already demo-mode/localStorage-first when offline.
+// Network first, so an update shows on the first open; the cache is only for offline.
+// Apps Script API calls (cross-origin) are left untouched.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const network = fetch(event.request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(event.request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          event.waitUntil(caches.open(CACHE).then((c) => c.put(event.request, copy)).catch(() => {}));
+        }
+        return res;
+      })
+      .catch(async () => (await caches.match(event.request)) || Response.error())
   );
 });

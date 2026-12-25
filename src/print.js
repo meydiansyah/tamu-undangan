@@ -1,3 +1,5 @@
+import { categoryOf } from './util.js';
+
 // ponytail: matches the 3-column x 4-row layout from the user's reference
 // template (template.png) — centered, bold name + smaller detail line per
 // cell. Exact millimeter sizing is still a tunable placeholder since no
@@ -126,9 +128,19 @@ export function chunk(list, size) {
   return out;
 }
 
+// The guests on each sheet. Every category starts on a new one, so sheets never mix them.
+export function splitSheets(guests, config) {
+  const groups = new Map();
+  for (const guest of guests) {
+    const category = categoryOf(guest);
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(guest);
+  }
+  return [...groups.values()].flatMap((group) => chunk(group, config.cols * config.rows));
+}
+
 export function renderLabelSheetsHTML(guests, config) {
-  const perSheet = config.cols * config.rows;
-  const sheets = chunk(guests, perSheet);
+  const sheets = splitSheets(guests, config);
   if (!sheets.length) return '<p class="empty-state">Tidak ada tamu untuk dicetak.</p>';
 
   // Without @page the print dialog stays on its own default orientation. The preview

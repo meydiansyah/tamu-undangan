@@ -91,7 +91,7 @@ const NONE = 'Tanpa kategori';
 export const filter = { category: ALL };
 
 // Sheet cells can come back as numbers, hence String().
-const categoryOf = (row) => String(row.Kategori ?? '').trim() || NONE;
+export const categoryOf = (row) => String(row.Kategori ?? '').trim() || NONE;
 
 export const categoryOptions = (rows) => [ALL, ...new Set(rows.map(categoryOf))];
 

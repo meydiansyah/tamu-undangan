@@ -1,7 +1,9 @@
 // Real .docx with the same geometry as the print sheet (src/print.js). A .docx is
 // a zip of XML files, and the zip writer already ships inside the xlsx package.
 import { CFB } from 'xlsx/xlsx.mjs'; // same file Vite picks for 'xlsx', and Node can run it too
-import { chunk, labelText, loadLabelConfig, pageLayout } from './print.js';
+import {
+  chunk, labelText, loadLabelConfig, pageLayout, splitSheets,
+} from './print.js';
 import { exportName } from './util.js';
 
 const twips = (mm) => Math.round((mm * 1440) / 25.4);
@@ -57,7 +59,7 @@ export function buildDocx(guests, config) {
   const tail = (sectPr) => `<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/>${sectPr}</w:pPr></w:p>`;
 
   // One section per sheet: each starts on a new page without a stray blank line.
-  const sheets = chunk(guests, config.cols * config.rows);
+  const sheets = splitSheets(guests, config);
   const body = sheets
     .map((list, i) => sheetTable(list, config) + tail(i < sheets.length - 1 ? section : ''))
     .join('');

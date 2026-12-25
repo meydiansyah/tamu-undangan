@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import {
-  PRESETS, loadLabelConfig, saveLabelConfig, setOrientation, centerLabels, fitProblem, renderLabelSheetsHTML,
+  PRESETS, loadLabelConfig, saveLabelConfig, setOrientation, centerLabels, fitProblem, splitSheets, renderLabelSheetsHTML,
 } from '../print.js';
 import { downloadWord } from '../word.js';
 import { exportExcel } from '../excel.js';
@@ -201,7 +201,7 @@ export async function renderGenerate(container) {
 
     const perSheet = config.cols * config.rows;
     container.querySelector('#summary').textContent = `${config.cols} × ${config.rows} = ${perSheet} label per lembar`
-      + (unprinted.length ? `, perlu ${Math.ceil(unprinted.length / perSheet)} lembar.` : '.');
+      + (unprinted.length ? `, perlu ${splitSheets(unprinted, config).length} lembar.` : '.');
 
     const warning = container.querySelector('#fit-warning');
     warning.textContent = fitProblem(config);
