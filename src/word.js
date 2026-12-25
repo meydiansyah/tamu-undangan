@@ -2,6 +2,7 @@
 // a zip of XML files, and the zip writer already ships inside the xlsx package.
 import { CFB } from 'xlsx/xlsx.mjs'; // same file Vite picks for 'xlsx', and Node can run it too
 import { chunk, labelText, loadLabelConfig, pageLayout } from './print.js';
+import { exportName } from './util.js';
 
 const twips = (mm) => Math.round((mm * 1440) / 25.4);
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
@@ -78,13 +79,13 @@ export function buildDocx(guests, config) {
   return new Uint8Array(CFB.write(zip, { fileType: 'zip', type: 'array' }));
 }
 
-export function downloadWord(guests) {
+export function downloadWord(guests, category) {
   const blob = new Blob([buildDocx(guests, loadLabelConfig())], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `Label_Tamu_${new Date().toISOString().slice(0, 10)}.docx`;
+  link.download = exportName('Label_Tamu', category, 'docx');
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

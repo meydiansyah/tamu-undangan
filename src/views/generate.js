@@ -3,7 +3,10 @@ import {
   PRESETS, loadLabelConfig, saveLabelConfig, setOrientation, centerLabels, fitProblem, renderLabelSheetsHTML,
 } from '../print.js';
 import { downloadWord } from '../word.js';
-import { toast, apiErrorMessage, errorCard } from '../util.js';
+import { exportExcel } from '../excel.js';
+import {
+  toast, escapeHtml, apiErrorMessage, errorCard, ALL, filter, categoryOptions, inCategory,
+} from '../util.js';
 
 const COUNTS = [['cols', 'Kolom'], ['rows', 'Baris']];
 
@@ -54,7 +57,10 @@ export async function renderGenerate(container) {
     container.innerHTML = errorCard(apiErrorMessage(err));
     return;
   }
-  const unprinted = rows.filter((r) => !r.SudahDicetak);
+  const categories = categoryOptions(rows);
+  if (!categories.includes(filter.category)) filter.category = ALL;
+  let guests; // everyone in the chosen category, set by applyCategory
+  let unprinted;
   const config = loadLabelConfig();
   const isA4 = () => config.preset === 'a4';
   const isLandscape = () => config.pageWidthMm > config.pageHeightMm;
@@ -75,17 +81,19 @@ export async function renderGenerate(container) {
       <span><i class="page-icon page-icon--${value}" aria-hidden="true"></i>${label}</span>
     </label>`;
 
-  const whyDisabled = !rows.length
-    ? 'Belum ada tamu. Tambahkan tamu di daftar dulu.'
-    : !unprinted.length ? 'Semua tamu sudah dicetak. Ubah status ke "Belum" di daftar untuk mencetak lagi.' : '';
-
   container.innerHTML = `
     <a class="btn btn--ghost btn--sm no-print back-link" href="#/">Kembali ke daftar</a>
     <h2 class="no-print">Cetak Label Undangan</h2>
-    <p class="print-intro no-print">${unprinted.length} dari ${rows.length} tamu belum dicetak.</p>
+    <p class="print-intro no-print" id="intro" aria-live="polite"></p>
 
     <div class="print-layout">
       <div class="print-panel no-print">
+        <div class="field">
+          <label for="f-category">Kategori tamu</label>
+          <select id="f-category">
+            ${categories.map((c) => `<option value="${escapeHtml(c)}" ${c === filter.category ? 'selected' : ''}>${escapeHtml(c)} (${inCategory(rows, c).length})</option>`).join('')}
+          </select>
+        </div>
         <form id="config-form">
           <div class="field">
             <label for="f-preset">Jenis kertas</label>
@@ -123,7 +131,7 @@ export async function renderGenerate(container) {
               ${PAPER.map(([key, label]) => `
                 <div class="field">
                   <label for="f-${key}">${label}</label>
-                  <input id="f-${key}" name="${key}" type="number" inputmode="decimal" min="0" step="0.5" />
+                  <input id="f-${key}" name="${key}" type="number" inputmode="decimal" min="0" step="0.1" />
                 </div>`).join('')}
             </div>
             <button type="button" class="btn btn--ghost btn--sm print-wide" id="center-btn">Tengahkan label di lembar</button>
@@ -150,7 +158,7 @@ export async function renderGenerate(container) {
               ${SIZES.map(([key, label]) => `
                 <div class="field">
                   <label for="f-${key}">${label}</label>
-                  <input id="f-${key}" name="${key}" type="number" inputmode="decimal" min="0" step="0.5" />
+                  <input id="f-${key}" name="${key}" type="number" inputmode="decimal" min="0" step="0.1" />
                 </div>`).join('')}
             </div>
             <button type="button" class="btn btn--ghost btn--sm" id="reset-btn">Kembalikan ukuran awal</button>
@@ -158,11 +166,12 @@ export async function renderGenerate(container) {
         </form>
 
         <div class="print-actions">
-          <button type="button" class="btn btn--gold" id="print-btn" ${unprinted.length ? '' : 'disabled'}>Cetak ${unprinted.length} label & tandai selesai</button>
-          <button type="button" class="btn btn--ghost" id="test-btn" ${unprinted.length ? '' : 'disabled'}>Uji cetak dengan garis (tanpa menandai)</button>
+          <button type="button" class="btn btn--gold" id="print-btn"></button>
+          <button type="button" class="btn btn--ghost" id="test-btn">Uji cetak dengan garis (tanpa menandai)</button>
           <p class="print-summary">Di dialog cetak pilih Skala 100% dan Margin: Tidak ada. Uji dulu di HVS, lalu tempelkan ke lembar label sambil diterawang.</p>
-          <button type="button" class="btn btn--ghost" id="word-btn" ${rows.length ? '' : 'disabled'}>Unduh Word (semua ${rows.length} tamu)</button>
-          ${whyDisabled ? `<p class="print-summary">${whyDisabled}</p>` : ''}
+          <button type="button" class="btn btn--ghost" id="word-btn"></button>
+          <button type="button" class="btn btn--ghost" id="excel-btn"></button>
+          <p class="print-summary" id="why-disabled"></p>
         </div>
       </div>
 
@@ -204,9 +213,30 @@ export async function renderGenerate(container) {
     repaint();
   }
 
+  function applyCategory() {
+    guests = inCategory(rows, filter.category);
+    unprinted = guests.filter((r) => !r.SudahDicetak);
+    const $ = (id) => container.querySelector(id);
+    $('#intro').textContent = `${unprinted.length} dari ${guests.length} tamu belum dicetak.`;
+    $('#print-btn').textContent = `Cetak ${unprinted.length} label & tandai selesai`;
+    $('#word-btn').textContent = `Unduh Word (${guests.length} tamu)`;
+    $('#excel-btn').textContent = `Unduh Excel (${guests.length} tamu)`;
+    $('#print-btn').disabled = $('#test-btn').disabled = !unprinted.length;
+    $('#word-btn').disabled = $('#excel-btn').disabled = !guests.length;
+    $('#why-disabled').textContent = !rows.length
+      ? 'Belum ada tamu. Tambahkan tamu di daftar dulu.'
+      : !unprinted.length ? 'Semua tamu di pilihan ini sudah dicetak. Ubah status ke "Belum" di daftar untuk mencetak lagi.' : '';
+    repaint();
+  }
+
   fillInputs();
-  repaint();
+  applyCategory();
   new ResizeObserver(fitPreview).observe(preview);
+
+  container.querySelector('#f-category').addEventListener('change', (e) => {
+    filter.category = e.target.value;
+    applyCategory();
+  });
 
   form.addEventListener('submit', (e) => e.preventDefault());
 
@@ -279,8 +309,13 @@ export async function renderGenerate(container) {
   });
 
   container.querySelector('#word-btn').addEventListener('click', () => {
-    downloadWord(rows);
-    toast(`Berkas Word berisi ${rows.length} label diunduh`);
+    downloadWord(guests, filter.category);
+    toast(`Berkas Word berisi ${guests.length} label diunduh`);
+  });
+
+  container.querySelector('#excel-btn').addEventListener('click', () => {
+    exportExcel(guests, filter.category);
+    toast(`Berkas Excel berisi ${guests.length} tamu diunduh`);
   });
 
   // The test print draws each label's outline so it can be laid over the real sheet.
@@ -291,7 +326,7 @@ export async function renderGenerate(container) {
   });
 
   container.querySelector('#print-btn').addEventListener('click', async () => {
-    if (!confirm(`Cetak ${unprinted.length} label dan tandai sebagai sudah dicetak?`)) return;
+    if (!confirm(`Cetak ${unprinted.length} label (kategori: ${filter.category}) dan tandai sebagai sudah dicetak?`)) return;
     window.print();
     try {
       await api().markPrinted(unprinted.map((r) => r.ID));

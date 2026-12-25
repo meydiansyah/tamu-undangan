@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
+import { exportName } from './util.js';
 
-export function exportExcel(rows) {
+export function exportExcel(rows, category) {
   // Define columns to export
   const exportData = rows.map(r => ({
     'ID (Jangan Diubah)': r.ID,
@@ -16,7 +17,7 @@ export function exportExcel(rows) {
   XLSX.utils.book_append_sheet(workbook, worksheet, "Daftar Tamu");
 
   // Generate file and trigger download
-  XLSX.writeFile(workbook, `Tamu_Undangan_${new Date().toISOString().slice(0,10)}.xlsx`);
+  XLSX.writeFile(workbook, exportName('Tamu_Undangan', category, 'xlsx'));
 }
 
 export async function importExcel(file) {

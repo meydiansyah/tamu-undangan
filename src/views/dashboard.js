@@ -1,10 +1,11 @@
 import { api } from '../api.js';
-import { toast, escapeHtml, apiErrorMessage, errorCard, openModal } from '../util.js';
+import {
+  toast, escapeHtml, apiErrorMessage, errorCard, openModal, ALL, filter, categoryOptions, inCategory,
+} from '../util.js';
 import { exportExcel, importExcel } from '../excel.js';
 import { downloadWord } from '../word.js';
 import { openGuestForm } from './guestForm.js';
 
-let activeCategory = 'Semua';
 let searchTerm = '';
 const selected = new Set();
 
@@ -23,7 +24,7 @@ export async function renderDashboard(container) {
     return;
   }
 
-  if (activeCategory !== 'Semua' && !categoriesOf(rows).includes(activeCategory)) activeCategory = 'Semua';
+  if (!categoryOptions(rows).includes(filter.category)) filter.category = ALL;
   const ids = new Set(rows.map((r) => r.ID));
   selected.forEach((id) => { if (!ids.has(id)) selected.delete(id); });
 
@@ -56,12 +57,12 @@ function view(rows) {
     </button>
 
     <div class="tabs" id="tabs">
-      ${['Semua', ...categoriesOf(rows)].map((c) => `<button type="button" data-cat="${escapeHtml(c)}" class="${c === activeCategory ? 'active' : ''}">${escapeHtml(c)}</button>`).join('')}
+      ${categoryOptions(rows).map((c) => `<button type="button" data-cat="${escapeHtml(c)}" class="${c === filter.category ? 'active' : ''}">${escapeHtml(c)}</button>`).join('')}
     </div>
     <div class="filter-row">
       <input type="search" id="search" placeholder="Cari nama atau alamat…" aria-label="Cari nama atau alamat" value="${escapeHtml(searchTerm)}" />
-      <button type="button" class="btn btn--sm btn--ghost" id="download-word" title="Unduh semua tamu sebagai label Word">Unduh Word</button>
-      <button type="button" class="btn btn--sm btn--ghost" id="export-excel">Ekspor Excel</button>
+      <button type="button" class="btn btn--sm btn--ghost" id="download-word">Unduh Word</button>
+      <button type="button" class="btn btn--sm btn--ghost" id="export-excel">Unduh Excel</button>
       <button type="button" class="btn btn--sm btn--ghost" id="import-btn">Impor Excel</button>
       <input type="file" id="import-excel" accept=".xlsx, .xls" hidden />
     </div>
@@ -81,8 +82,7 @@ function view(rows) {
 
 function filterRows(rows) {
   const q = searchTerm.trim().toLowerCase();
-  return rows.filter((r) => (activeCategory === 'Semua' || r.Kategori === activeCategory)
-    && (!q || `${r.Nama} ${r.Alamat}`.toLowerCase().includes(q)));
+  return inCategory(rows, filter.category).filter((r) => !q || `${r.Nama} ${r.Alamat}`.toLowerCase().includes(q));
 }
 
 function tableView(rows) {
@@ -171,6 +171,10 @@ function paintTable(container, rows) {
   selected.forEach((id) => { if (!visible.has(id)) selected.delete(id); });
 
   container.querySelector('#table').innerHTML = tableView(rows);
+  // Downloads take the whole category, so the count says when the search shows fewer.
+  const count = inCategory(rows, filter.category).length;
+  container.querySelector('#download-word').textContent = `Unduh Word (${count})`;
+  container.querySelector('#export-excel').textContent = `Unduh Excel (${count})`;
   wireRowActions(container, rows);
   wireInlineEdits(container, rows);
 
@@ -193,7 +197,7 @@ function wire(container, rows) {
 
   container.querySelectorAll('#tabs button').forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeCategory = btn.dataset.cat;
+      filter.category = btn.dataset.cat;
       container.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b === btn));
       paintTable(container, rows);
     });
@@ -210,13 +214,16 @@ function wire(container, rows) {
 
   container.querySelector('#download-word').addEventListener('click', () => {
     if (!rows.length) return toast('Belum ada data untuk diunduh');
-    downloadWord(rows);
-    toast(`Berkas Word berisi ${rows.length} label diunduh`);
+    const guests = inCategory(rows, filter.category);
+    downloadWord(guests, filter.category);
+    toast(`Berkas Word berisi ${guests.length} label diunduh`);
   });
 
   container.querySelector('#export-excel').addEventListener('click', () => {
-    exportExcel(rows);
-    toast('Berkas Excel diunduh');
+    if (!rows.length) return toast('Belum ada data untuk diunduh');
+    const guests = inCategory(rows, filter.category);
+    exportExcel(guests, filter.category);
+    toast(`Berkas Excel berisi ${guests.length} tamu diunduh`);
   });
 
   const importInput = container.querySelector('#import-excel');

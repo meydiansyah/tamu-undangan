@@ -83,3 +83,22 @@ export function formatDate(iso) {
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+export const ALL = 'Semua';
+const NONE = 'Tanpa kategori';
+
+// The chosen category is shared, so the print page opens on the tab picked in the list.
+export const filter = { category: ALL };
+
+// Sheet cells can come back as numbers, hence String().
+const categoryOf = (row) => String(row.Kategori ?? '').trim() || NONE;
+
+export const categoryOptions = (rows) => [ALL, ...new Set(rows.map(categoryOf))];
+
+export const inCategory = (rows, category) => (category === ALL ? rows : rows.filter((r) => categoryOf(r) === category));
+
+// "Tamu_Undangan_VIP_2026-01-31.xlsx", without characters Windows refuses in a file name.
+export function exportName(base, category, ext) {
+  const part = category === ALL ? '' : `_${category.replace(/[\\/:*?"<>|\s]+/g, '-')}`;
+  return `${base}${part}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+}
