@@ -21,30 +21,29 @@ export const DEFAULT_LABEL_CONFIG = {
   addressFontPt: 11,
 };
 
-// Combo undangan label No. 103, the brand in use: 12 per sheet (3 x 4). The height and
-// row spacing are corrected against a photo of a real print: with the sizes of the Word
-// file (32.3 + 1.2) each row came out lower than the last. Change the two together.
-// The printer has no F4 paper, so the sheet goes in the middle of an A4 page.
+// Combo undangan label No. 103, the brand in use: 12 per sheet (3 x 4). Label and sheet
+// sizes are the user's own measurements; the gaps and the top offset come from a photo of
+// a real print. The printer has no F4 paper, so the sheet goes in the middle of an A4 page.
 const LABEL103_CONFIG = {
   ...DEFAULT_LABEL_CONFIG,
-  pageWidthMm: 200,
-  pageHeightMm: 137,
+  pageWidthMm: 195,
+  pageHeightMm: 133,
   labelWidthMm: 63,
-  labelHeightMm: 29.5,
+  labelHeightMm: 32,
   gapXMm: 1.1,
-  gapYMm: 3.1,
-  marginTopMm: 0.5,
-  marginLeftMm: 4.5,
+  gapYMm: 0.7,
+  marginTopMm: -0.75, // this printer starts about 2 mm low
+  marginLeftMm: 2,
   feed: 'center',
 };
 
 export const PRESETS = {
-  combo103x32: { name: 'Combo No. 103 (63 × 32)', config: LABEL103_CONFIG },
+  sheet195x133: { name: 'Combo No. 103 (63 × 32)', config: LABEL103_CONFIG },
   a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
 };
 
 // A new key leaves behind the calibration saved for earlier, wrong sizes.
-const DEFAULT_PRESET = 'combo103x32';
+const DEFAULT_PRESET = 'sheet195x133';
 
 const DEFAULT_TEMPAT = 'Tempat';
 // Groups and institutions are not addressed with "dan Keluarga".
@@ -92,7 +91,8 @@ export function pageLayout(config) {
 // The arrows may push past the sheet's own margin, down to the edge of the paper the
 // printer is told to use: some printers lay the sheet further left than expected.
 export function nudge(config, key, delta) {
-  const offset = key === 'marginLeftMm' ? pageLayout(config).marginLeftMm - config.marginLeftMm : 0;
+  // Upwards there is no paper edge to measure from, so 5 mm is simply enough.
+  const offset = key === 'marginLeftMm' ? pageLayout(config).marginLeftMm - config.marginLeftMm : 5;
   config[key] = Math.max(0 - offset, config[key] + delta); // "0 -" avoids -0
 }
 
@@ -163,7 +163,7 @@ export function renderLabelSheetsHTML(guests, config) {
   const page = pageLayout(config);
   const pageRule = `<style>
     @page { size: ${page.pageWidthMm}mm ${page.pageHeightMm}mm; margin: 0; }
-    @media print { .label-sheet { width: ${page.pageWidthMm}mm !important; padding-left: ${page.marginLeftMm}mm !important; } }
+    @media print { .label-sheet { width: ${page.pageWidthMm}mm !important; padding-left: ${page.marginLeftMm}mm !important; position: relative; top: ${Math.min(0, config.marginTopMm)}mm; clip-path: inset(${Math.max(0, -config.marginTopMm)}mm 0 0 0); } }
   </style>`;
 
   return pageRule + sheets
@@ -174,7 +174,7 @@ export function renderLabelSheetsHTML(guests, config) {
         grid-template-columns: repeat(${config.cols}, ${config.labelWidthMm}mm);
         grid-auto-rows: ${config.labelHeightMm}mm;
         gap: ${config.gapYMm}mm ${config.gapXMm}mm;
-        padding: ${config.marginTopMm}mm 0 0 ${Math.max(0, config.marginLeftMm)}mm;
+        padding: ${Math.max(0, config.marginTopMm)}mm 0 0 ${Math.max(0, config.marginLeftMm)}mm;
         --name-size: ${config.nameFontPt}pt;
         --address-size: ${config.addressFontPt}pt;
       ">
