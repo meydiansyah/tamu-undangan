@@ -277,6 +277,8 @@ input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus
 .filter-check input { width: 18px; height: 18px; accent-color: var(--ink); }
 .filter-info { margin-left: auto; font-size: 0.8rem; color: var(--ink-soft); }
 #filter-reset[hidden] { display: none; }
+.filter-note { display: grid; justify-items: start; gap: 8px; margin-bottom: 14px; padding: 10px 12px; background: #F0E4C4; border: 1px solid var(--gold); border-radius: var(--radius); }
+.filter-note p { margin: 0; font-size: 0.85rem; }
 
 /* ---------- bulk actions ---------- */
 .bulk-bar {

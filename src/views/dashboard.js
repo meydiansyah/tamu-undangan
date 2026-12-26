@@ -5,9 +5,10 @@ import {
 import { exportExcel, importExcel } from '../excel.js';
 import { downloadWord } from '../word.js';
 import { openGuestForm } from './guestForm.js';
-import { NO_FILTER, applyFilters, placeOptions } from '../filters.js';
+import {
+  NO_FILTER, filters, isFiltered, applyFilters, placeOptions,
+} from '../filters.js';
 
-const filters = { ...NO_FILTER };
 const selected = new Set();
 
 const categoriesOf = (rows) => [...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
@@ -197,8 +198,7 @@ function paintTable(container, rows) {
   const count = visible.size;
   container.querySelector('#download-word').textContent = `Unduh Word (${count})`;
   container.querySelector('#export-excel').textContent = `Unduh Excel (${count})`;
-  const active = Object.keys(NO_FILTER).some((key) => filters[key] !== NO_FILTER[key]);
-  container.querySelector('#filter-reset').hidden = !active;
+  container.querySelector('#filter-reset').hidden = !isFiltered();
   const total = inCategory(rows, filter.category).length;
   container.querySelector('#filter-info').textContent = count < total ? `Menampilkan ${count} dari ${total} tamu` : '';
   wireRowActions(container, rows);

@@ -5,8 +5,11 @@ import {
 import { downloadWord } from '../word.js';
 import { exportExcel } from '../excel.js';
 import {
-  toast, escapeHtml, apiErrorMessage, errorCard, ALL, filter, categoryOptions, inCategory,
+  toast, escapeHtml, apiErrorMessage, errorCard, ALL, filter, categoryOptions,
 } from '../util.js';
+import {
+  NO_FILTER, filters, isFiltered, applyFilters, describeFilters,
+} from '../filters.js';
 
 const COUNTS = [['cols', 'Kolom'], ['rows', 'Baris']];
 
@@ -60,7 +63,7 @@ export async function renderGenerate(container) {
   }
   const categories = categoryOptions(rows);
   if (!categories.includes(filter.category)) filter.category = ALL;
-  let guests; // everyone in the chosen category, set by applyCategory
+  let guests; // chosen category, narrowed by the list's filters; set by applyCategory
   let unprinted;
   const config = loadLabelConfig();
   const isA4 = () => config.preset === 'a4';
@@ -92,9 +95,14 @@ export async function renderGenerate(container) {
         <div class="field">
           <label for="f-category">Kategori tamu</label>
           <select id="f-category">
-            ${categories.map((c) => `<option value="${escapeHtml(c)}" ${c === filter.category ? 'selected' : ''}>${escapeHtml(c)} (${inCategory(rows, c).length})</option>`).join('')}
+            ${categories.map((c) => `<option value="${escapeHtml(c)}" ${c === filter.category ? 'selected' : ''}>${escapeHtml(c)} (${applyFilters(rows, c, filters).length})</option>`).join('')}
           </select>
         </div>
+        ${isFiltered() ? `
+        <div class="filter-note">
+          <p>Hanya tamu sesuai filter di daftar: ${escapeHtml(describeFilters(rows))}.</p>
+          <button type="button" class="btn btn--ghost btn--sm" id="clear-filter">Hapus filter</button>
+        </div>` : ''}
         <form id="config-form">
           <div class="field">
             <label for="f-preset">Jenis kertas</label>
@@ -215,7 +223,7 @@ export async function renderGenerate(container) {
   }
 
   function applyCategory() {
-    guests = inCategory(rows, filter.category);
+    guests = applyFilters(rows, filter.category, filters);
     unprinted = guests.filter((r) => !r.SudahDicetak);
     const $ = (id) => container.querySelector(id);
     $('#intro').textContent = `${unprinted.length} dari ${guests.length} tamu belum dicetak.`;
@@ -226,6 +234,7 @@ export async function renderGenerate(container) {
     $('#word-btn').disabled = $('#excel-btn').disabled = !guests.length;
     $('#why-disabled').textContent = !rows.length
       ? 'Belum ada tamu. Tambahkan tamu di daftar dulu.'
+      : !guests.length ? 'Tidak ada tamu yang cocok dengan filter di kategori ini.'
       : !unprinted.length ? 'Semua tamu di pilihan ini sudah dicetak. Ubah status ke "Belum" di daftar untuk mencetak lagi.' : '';
     repaint();
   }
@@ -240,6 +249,11 @@ export async function renderGenerate(container) {
   });
 
   form.addEventListener('submit', (e) => e.preventDefault());
+
+  container.querySelector('#clear-filter')?.addEventListener('click', () => {
+    Object.assign(filters, NO_FILTER);
+    renderGenerate(container);
+  });
 
   form.addEventListener('input', (e) => {
     const { name: key, value } = e.target;
