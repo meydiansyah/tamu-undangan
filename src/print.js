@@ -21,28 +21,30 @@ export const DEFAULT_LABEL_CONFIG = {
   addressFontPt: 11,
 };
 
-// Combo undangan label No. 103, the brand in use: 12 per sheet (3 x 4). Sizes and
-// spacing are taken from the Word file the user has been printing these labels with.
+// Combo undangan label No. 103, the brand in use: 12 per sheet (3 x 4). The height and
+// row spacing are corrected against a photo of a real print: with the sizes of the Word
+// file (32.3 + 1.2) each row came out lower than the last. Change the two together.
+// The printer has no F4 paper, so the sheet goes in the middle of an A4 page.
 const LABEL103_CONFIG = {
   ...DEFAULT_LABEL_CONFIG,
   pageWidthMm: 200,
   pageHeightMm: 137,
   labelWidthMm: 63,
-  labelHeightMm: 32.3,
+  labelHeightMm: 29.5,
   gapXMm: 1.1,
-  gapYMm: 1.2,
-  marginTopMm: 1.7,
+  gapYMm: 3.1,
+  marginTopMm: 0.5,
   marginLeftMm: 4.5,
-  feed: 'folio',
+  feed: 'center',
 };
 
 export const PRESETS = {
-  label103: { name: 'Combo No. 103 (63 × 32)', config: LABEL103_CONFIG },
+  combo103x32: { name: 'Combo No. 103 (63 × 32)', config: LABEL103_CONFIG },
   a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
 };
 
-// A new key leaves behind the calibration saved for the old, wrong label height.
-const DEFAULT_PRESET = 'label103';
+// A new key leaves behind the calibration saved for earlier, wrong sizes.
+const DEFAULT_PRESET = 'combo103x32';
 
 const DEFAULT_TEMPAT = 'Tempat';
 // Groups and institutions are not addressed with "dan Keluarga".

@@ -37,9 +37,12 @@ test('labels follow the wording of the Word file', () => {
   assert.deepEqual(labelText({ Nama: 'Merysa dan Partner', Alamat: '-Di Tempat' }).rest, ['di-', 'Tempat']);
 });
 
-test('label 103 lands where the Word file prints it', () => {
-  const page = pageLayout(PRESETS.label103.config);
-  assert.deepEqual(page, { pageWidthMm: 213, pageHeightMm: 330, marginLeftMm: 11 });
+test('label 103 rows sit where the real sheet has them', () => {
+  const page = pageLayout(PRESETS.combo103x32.config);
+  assert.deepEqual(page, { pageWidthMm: 210, pageHeightMm: 297, marginLeftMm: 9.5 });
+  const { marginTopMm, labelHeightMm, gapYMm } = PRESETS.combo103x32.config;
+  assert.equal(marginTopMm + labelHeightMm / 2, 15.25); // middle of the first row
+  assert.equal(labelHeightMm + gapYMm, 32.6); // row to row
 });
 
 test('list filters combine, sort and find duplicates', () => {
@@ -58,7 +61,7 @@ test('list filters combine, sort and find duplicates', () => {
 
 test('the label PDF has one page per sheet and a valid object table', () => {
   const guests = Array.from({ length: 13 }, (_, i) => ({ Nama: i ? `Tamu ${i}` : 'Budi (Ketua) ’A’ 中' }));
-  const pdf = Buffer.from(buildPdf(guests, PRESETS.label103.config)).toString('latin1');
+  const pdf = Buffer.from(buildPdf(guests, PRESETS.combo103x32.config)).toString('latin1');
   assert.match(pdf, /^%PDF-1\.4/);
   assert.match(pdf, /\/Count 2 /);
   assert.ok(pdf.includes("(Budi \\(Ketua\\) 'A' ?)"));
@@ -70,7 +73,7 @@ test('the label PDF has one page per sheet and a valid object table', () => {
 });
 
 test('the arrows can shift the print as far as the edge of the paper', () => {
-  const config = { ...PRESETS.label103.config };
+  const config = { ...PRESETS.combo103x32.config };
   for (let i = 0; i < 40; i++) nudge(config, 'marginLeftMm', -0.5);
   assert.equal(pageLayout(config).marginLeftMm, 0);
   nudge(config, 'marginTopMm', -5);
