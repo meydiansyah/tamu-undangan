@@ -65,7 +65,8 @@ export async function renderGenerate(container) {
   const categories = categoryOptions(rows);
   if (!categories.includes(filter.category)) filter.category = ALL;
   let guests; // chosen category, narrowed by the list's filters; set by applyCategory
-  let unprinted;
+  let toPrint; // the labels on the preview: not yet printed, or all of them for a reprint
+  let reprint;
   const config = loadLabelConfig();
   const isA4 = () => config.preset === 'a4';
   const isLandscape = () => config.pageWidthMm > config.pageHeightMm;
@@ -208,12 +209,12 @@ export async function renderGenerate(container) {
   }
 
   function repaint() {
-    preview.innerHTML = renderLabelSheetsHTML(unprinted, config);
+    preview.innerHTML = renderLabelSheetsHTML(toPrint, config);
     fitPreview();
 
     const perSheet = config.cols * config.rows;
     container.querySelector('#summary').textContent = `${config.cols} × ${config.rows} = ${perSheet} label per lembar`
-      + (unprinted.length ? `, perlu ${splitSheets(unprinted, config).length} lembar.` : '.');
+      + (toPrint.length ? `, perlu ${splitSheets(toPrint, config).length} lembar.` : '.');
 
     const warning = container.querySelector('#fit-warning');
     warning.textContent = fitProblem(config);
@@ -227,19 +228,23 @@ export async function renderGenerate(container) {
 
   function applyCategory() {
     guests = applyFilters(rows, filter.category, filters);
-    unprinted = guests.filter((r) => !r.SudahDicetak);
+    // Asking the list for "Sudah dicetak" means printing those again.
+    reprint = filters.status === 'sudah';
+    toPrint = reprint ? guests : guests.filter((r) => !r.SudahDicetak);
     const $ = (id) => container.querySelector(id);
-    $('#intro').textContent = `${unprinted.length} dari ${guests.length} tamu belum dicetak.`;
-    $('#print-btn').textContent = `Cetak ${unprinted.length} label & tandai selesai`;
+    $('#intro').textContent = reprint
+      ? `${toPrint.length} tamu sudah dicetak, siap dicetak ulang.`
+      : `${toPrint.length} dari ${guests.length} tamu belum dicetak.`;
+    $('#print-btn').textContent = reprint ? `Cetak ulang ${toPrint.length} label` : `Cetak ${toPrint.length} label & tandai selesai`;
     $('#pdf-btn').textContent = `Unduh PDF (${guests.length} tamu)`;
     $('#word-btn').textContent = `Unduh Word (${guests.length} tamu)`;
     $('#excel-btn').textContent = `Unduh Excel (${guests.length} tamu)`;
-    $('#print-btn').disabled = $('#test-btn').disabled = !unprinted.length;
+    $('#print-btn').disabled = $('#test-btn').disabled = !toPrint.length;
     $('#pdf-btn').disabled = $('#word-btn').disabled = $('#excel-btn').disabled = !guests.length;
     $('#why-disabled').textContent = !rows.length
       ? 'Belum ada tamu. Tambahkan tamu di daftar dulu.'
       : !guests.length ? 'Tidak ada tamu yang cocok dengan filter di kategori ini.'
-      : !unprinted.length ? 'Semua tamu di pilihan ini sudah dicetak. Ubah status ke "Belum" di daftar untuk mencetak lagi.' : '';
+      : !toPrint.length ? 'Semua tamu di pilihan ini sudah dicetak. Untuk mencetak ulang, pilih filter "Sudah dicetak" di daftar.' : '';
     repaint();
   }
 
@@ -350,10 +355,14 @@ export async function renderGenerate(container) {
   });
 
   container.querySelector('#print-btn').addEventListener('click', async () => {
-    if (!confirm(`Cetak ${unprinted.length} label (kategori: ${filter.category}) dan tandai sebagai sudah dicetak?`)) return;
+    const question = reprint
+      ? `Cetak ulang ${toPrint.length} label (kategori: ${filter.category})?`
+      : `Cetak ${toPrint.length} label (kategori: ${filter.category}) dan tandai sebagai sudah dicetak?`;
+    if (!confirm(question)) return;
     window.print();
+    if (reprint) return; // already marked
     try {
-      await api().markPrinted(unprinted.map((r) => r.ID));
+      await api().markPrinted(toPrint.map((r) => r.ID));
       toast('Label dicetak, status diperbarui');
       renderGenerate(container);
     } catch (err) {
