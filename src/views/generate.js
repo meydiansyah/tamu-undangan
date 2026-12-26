@@ -22,6 +22,7 @@ const SIZES = [
 const PAPER = [['pageWidthMm', 'Lebar lembar'], ['pageHeightMm', 'Tinggi lembar']];
 
 const FEEDS = [
+  ['folio', 'Kertas F4 213 × 330, seperti di Word'],
   ['exact', 'Ukuran kertas pas'],
   ['left', 'Di sisi kiri tray A4'],
   ['center', 'Di tengah tray A4'],
@@ -36,7 +37,7 @@ const NUDGES = [
   ['marginLeftMm', 0.5, '→', 'Geser ke kanan'],
 ];
 
-const FONTS = [['nameFontPt', 'Nama'], ['addressFontPt', 'Alamat']];
+const FONTS = [['nameFontPt', 'Nama'], ['addressFontPt', 'Baris lain']];
 
 const FIELDS = [...COUNTS, ...SIZES, ...PAPER, ...FONTS];
 // What the − and + buttons move by, and the range that is accepted.

@@ -17,37 +17,41 @@ export const DEFAULT_LABEL_CONFIG = {
   gapYMm: 3,
   marginTopMm: 12,
   marginLeftMm: 8,
-  nameFontPt: 10.5,
-  addressFontPt: 9,
+  nameFontPt: 11,
+  addressFontPt: 11,
 };
 
-// Combo undangan label No. 103, the brand in use: 12 per landscape sheet (3 x 4). The
-// label size, 63 x 23.2 mm, is the user's own measurement. The row pitch (height + gapY)
-// stays at 33.8 mm, corrected against a photo of a test print: change the two together.
-const COMBO103_CONFIG = {
+// Combo undangan label No. 103, the brand in use: 12 per sheet (3 x 4). Sizes and
+// spacing are taken from the Word file the user has been printing these labels with.
+const LABEL103_CONFIG = {
   ...DEFAULT_LABEL_CONFIG,
   pageWidthMm: 200,
   pageHeightMm: 137,
-  cols: 3,
-  rows: 4,
   labelWidthMm: 63,
-  labelHeightMm: 23.2,
-  gapXMm: 1,
-  gapYMm: 10.6,
-  marginTopMm: 2,
-  marginLeftMm: 2,
+  labelHeightMm: 32.3,
+  gapXMm: 1.1,
+  gapYMm: 1.2,
+  marginTopMm: 1.7,
+  marginLeftMm: 4.5,
+  feed: 'folio',
 };
 
 export const PRESETS = {
-  combo103: { name: 'Combo No. 103 (63 × 23,2)', config: COMBO103_CONFIG },
+  label103: { name: 'Combo No. 103 (63 × 32)', config: LABEL103_CONFIG },
   a4: { name: 'A4 biasa', config: DEFAULT_LABEL_CONFIG },
 };
 
-const DEFAULT_PRESET = 'combo103';
+// A new key leaves behind the calibration saved for the old, wrong label height.
+const DEFAULT_PRESET = 'label103';
 
-const DEFAULT_ALAMAT = '-Di Tempat';
+const DEFAULT_TEMPAT = 'Tempat';
+// Groups and institutions are not addressed with "dan Keluarga".
+const GROUP_NAME = /^(bapak|majelis|komisioner|pengurus|perangkat|staf|alumni|kel\w*ga besar)\b|\s(dan|&)\s/i;
 const CONFIG_KEY = 'tamu.labelConfig';
 const A4 = { width: 210, height: 297 };
+const F4 = { width: 213, height: 330 }; // the paper size set in the user's Word file
+// Paper the printer is told to use, and where across it the sheet lies (0 left, 1 right).
+const FEED_PAPER = { folio: [F4, 0.5], left: [A4, 0], center: [A4, 0.5], right: [A4, 1] };
 
 function readStore() {
   try {
@@ -74,15 +78,13 @@ export function saveLabelConfig(config) {
   localStorage.setItem(CONFIG_KEY, JSON.stringify(store));
 }
 
-// A label sheet is smaller than A4, and many printer drivers cannot be told its exact
-// size. 'left', 'center' and 'right' print on an A4 page instead and shift the labels
-// to where the sheet lies in the tray.
+// A label sheet is smaller than the paper sizes many printer drivers offer. Every feed
+// but 'exact' prints on a standard page and shifts the labels to where the sheet lies.
 export function pageLayout(config) {
-  const spare = Math.max(0, A4.width - config.pageWidthMm);
-  const offset = { left: 0, center: spare / 2, right: spare }[config.feed];
-  return offset === undefined
-    ? { pageWidthMm: config.pageWidthMm, pageHeightMm: config.pageHeightMm, marginLeftMm: config.marginLeftMm }
-    : { pageWidthMm: A4.width, pageHeightMm: A4.height, marginLeftMm: config.marginLeftMm + offset };
+  const [paper, position] = FEED_PAPER[config.feed] || [];
+  if (!paper) return { pageWidthMm: config.pageWidthMm, pageHeightMm: config.pageHeightMm, marginLeftMm: config.marginLeftMm };
+  const offset = Math.max(0, paper.width - config.pageWidthMm) * position;
+  return { pageWidthMm: paper.width, pageHeightMm: paper.height, marginLeftMm: config.marginLeftMm + offset };
 }
 
 // Puts the block of labels in the middle of the sheet.
@@ -94,10 +96,13 @@ export function centerLabels(config) {
 
 // Sheet cells can come back as numbers, hence String().
 export function labelText(guest) {
-  const jumlah = guest.JumlahTamu > 1 ? ` + ${guest.JumlahTamu - 1}` : '';
+  // Many names were typed with "& Keluarga" already; it gets its own line below.
+  const name = String(guest.Nama ?? '').trim().replace(/\s*(&|\bdan)\s*kel\w*ga$/i, '');
+  // "di-" is its own line, so a "-Di " typed into the address is dropped.
+  const place = String(guest.Alamat ?? '').trim().replace(/^[-\s]*(di\b[-\s]*)?/i, '') || DEFAULT_TEMPAT;
   return {
-    name: `${guest.Nama ?? ''}${jumlah}`,
-    address: String(guest.Alamat ?? '').trim() || DEFAULT_ALAMAT,
+    names: /^majelis\b/i.test(name) ? ['Bapak /Ibu', name] : [name],
+    rest: [...(GROUP_NAME.test(name) ? [] : ['dan Keluarga']), 'di-', place],
   };
 }
 
@@ -170,11 +175,11 @@ export function renderLabelSheetsHTML(guests, config) {
 }
 
 function labelCellHTML(guest) {
-  const { name, address } = labelText(guest);
+  const { names, rest } = labelText(guest);
   return `
     <div class="label-cell">
-      <b>${escapeCell(name)}</b>
-      <small>${escapeCell(address)}</small>
+      ${names.map((line) => `<b>${escapeCell(line)}</b>`).join('')}
+      ${rest.map((line) => `<span>${escapeCell(line)}</span>`).join('')}
     </div>
   `;
 }
