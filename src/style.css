@@ -270,6 +270,13 @@ input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus
 }
 
 .filter-row input[type="search"] { flex: 1; }
+.filter-row { flex-wrap: wrap; }
+.filter-more { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-more select { flex: 0 1 200px; }
+.filter-check { display: flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 0 4px; cursor: pointer; font-size: 0.85rem; }
+.filter-check input { width: 18px; height: 18px; accent-color: var(--ink); }
+.filter-info { margin-left: auto; font-size: 0.8rem; color: var(--ink-soft); }
+#filter-reset[hidden] { display: none; }
 
 /* ---------- bulk actions ---------- */
 .bulk-bar {
@@ -676,6 +683,8 @@ body:has(dialog[open]) { overflow: hidden; }
   .modal .form-actions .btn { flex: 1 1 auto; }
   .filter-row { flex-wrap: wrap; }
   .filter-row input[type="search"] { flex: 1 0 100%; }
+  .filter-more select { flex: 1 1 140px; }
+  .filter-info:empty { display: none; }
   .filter-row { gap: 8px; }
   .filter-row .btn { flex: 1; padding: 0 6px; white-space: nowrap; }
 

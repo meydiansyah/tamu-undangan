@@ -99,7 +99,8 @@ export function labelText(guest) {
   // Many names were typed with "& Keluarga" already; it gets its own line below.
   const name = String(guest.Nama ?? '').trim().replace(/\s*(&|\bdan)\s*kel\w*ga$/i, '');
   // "di-" is its own line, so a "-Di " typed into the address is dropped.
-  const place = String(guest.Alamat ?? '').trim().replace(/^[-\s]*(di\b[-\s]*)?/i, '') || DEFAULT_TEMPAT;
+  const typed = String(guest.Alamat ?? '').trim().replace(/^[-\s]*(di\b[-\s]*)?/i, '');
+  const place = typed ? typed[0].toUpperCase() + typed.slice(1) : DEFAULT_TEMPAT;
   return {
     names: /^majelis\b/i.test(name) ? ['Bapak /Ibu', name] : [name],
     rest: [...(GROUP_NAME.test(name) ? [] : ['dan Keluarga']), 'di-', place],

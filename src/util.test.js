@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { categoryOptions, inCategory, exportName } from './util.js';
 import { splitSheets, labelText, pageLayout, PRESETS } from './print.js';
+import { NO_FILTER, applyFilters, placeOptions } from './filters.js';
 
 test('guests are grouped by category', () => {
   const rows = [{ Kategori: 'VIP' }, { Kategori: 'VIP ' }, { Kategori: 2024 }, { Kategori: '' }, {}];
@@ -36,4 +37,18 @@ test('labels follow the wording of the Word file', () => {
 test('label 103 lands where the Word file prints it', () => {
   const page = pageLayout(PRESETS.label103.config);
   assert.deepEqual(page, { pageWidthMm: 213, pageHeightMm: 330, marginLeftMm: 11 });
+});
+
+test('list filters combine, sort and find duplicates', () => {
+  const rows = [
+    { Nama: 'Widia', Alamat: 'Di tempat', Kategori: 'A', SudahDicetak: true },
+    { Nama: 'Arni & Keluarga', Alamat: 'Padang', Kategori: 'A', SudahDicetak: false },
+    { Nama: 'arni', Alamat: '', Kategori: 'B', SudahDicetak: false },
+  ];
+  const names = (f, category = 'Semua') => applyFilters(rows, category, { ...NO_FILTER, ...f }).map((r) => r.Nama);
+  assert.deepEqual(names({ status: 'belum', place: 'tempat' }), ['arni']);
+  assert.deepEqual(names({ sort: 'za' }, 'A'), ['Widia', 'Arni & Keluarga']);
+  assert.deepEqual(names({ dupes: true }, 'A'), ['Arni & Keluarga']);
+  assert.deepEqual(placeOptions(rows).map((p) => [p.label, p.count]), [['Padang', 1], ['Tempat', 2]]);
+  assert.equal(labelText({ Alamat: 'Di tempat' }).rest.at(-1), 'Tempat');
 });

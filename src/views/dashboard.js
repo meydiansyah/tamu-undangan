@@ -5,8 +5,9 @@ import {
 import { exportExcel, importExcel } from '../excel.js';
 import { downloadWord } from '../word.js';
 import { openGuestForm } from './guestForm.js';
+import { NO_FILTER, applyFilters, placeOptions } from '../filters.js';
 
-let searchTerm = '';
+const filters = { ...NO_FILTER };
 const selected = new Set();
 
 const categoriesOf = (rows) => [...new Set(rows.map((r) => r.Kategori).filter(Boolean))];
@@ -60,11 +61,23 @@ function view(rows) {
       ${categoryOptions(rows).map((c) => `<button type="button" data-cat="${escapeHtml(c)}" class="${c === filter.category ? 'active' : ''}">${escapeHtml(c)}</button>`).join('')}
     </div>
     <div class="filter-row">
-      <input type="search" id="search" placeholder="Cari nama atau alamat…" aria-label="Cari nama atau alamat" value="${escapeHtml(searchTerm)}" />
+      <input type="search" id="search" placeholder="Cari nama, alamat, atau catatan…" aria-label="Cari nama, alamat, atau catatan" value="${escapeHtml(filters.q)}" />
       <button type="button" class="btn btn--sm btn--ghost" id="download-word">Unduh Word</button>
       <button type="button" class="btn btn--sm btn--ghost" id="export-excel">Unduh Excel</button>
       <button type="button" class="btn btn--sm btn--ghost" id="import-btn">Impor Excel</button>
       <input type="file" id="import-excel" accept=".xlsx, .xls" hidden />
+      <div class="filter-more">
+        <select data-filter="status" aria-label="Status cetak">
+          ${options([['', 'Semua status'], ['belum', 'Belum dicetak'], ['sudah', 'Sudah dicetak']], filters.status)}
+        </select>
+        <select data-filter="place" id="filter-place" aria-label="Alamat"></select>
+        <select data-filter="sort" aria-label="Urutkan">
+          ${options([['', 'Urutan daftar'], ['az', 'Nama A–Z'], ['za', 'Nama Z–A'], ['baru', 'Terbaru ditambahkan']], filters.sort)}
+        </select>
+        <label class="filter-check"><input type="checkbox" data-filter="dupes" ${filters.dupes ? 'checked' : ''} /> Nama ganda</label>
+        <span class="filter-info" id="filter-info" role="status"></span>
+        <button type="button" class="btn btn--sm btn--ghost" id="filter-reset">Hapus filter</button>
+      </div>
     </div>
 
     <div class="bulk-bar" id="bulk-bar" hidden>
@@ -80,17 +93,18 @@ function view(rows) {
   `;
 }
 
-function filterRows(rows) {
-  const q = searchTerm.trim().toLowerCase();
-  return inCategory(rows, filter.category).filter((r) => !q || `${r.Nama} ${r.Alamat}`.toLowerCase().includes(q));
-}
+const options = (list, current) => list
+  .map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === current ? 'selected' : ''}>${escapeHtml(label)}</option>`)
+  .join('');
+
+const filterRows = (rows) => applyFilters(rows, filter.category, filters);
 
 function tableView(rows) {
   const filtered = filterRows(rows);
 
   if (!filtered.length) {
     return rows.length
-      ? '<div class="empty-state"><h3>Tidak ada tamu yang cocok</h3><p>Ubah kata pencarian atau pilih kategori lain.</p></div>'
+      ? '<div class="empty-state"><h3>Tidak ada tamu yang cocok</h3><p>Ubah pencarian atau filter, atau pilih kategori lain.</p></div>'
       : '<div class="empty-state"><h3>Belum ada tamu</h3><p>Tekan tombol + untuk menambah tamu, atau impor berkas Excel.</p></div>';
   }
 
@@ -166,15 +180,27 @@ function syncSelection(container, rows) {
 }
 
 function paintTable(container, rows) {
+  // Addresses on offer follow the category, and pick up inline edits.
+  const places = placeOptions(inCategory(rows, filter.category));
+  if (!places.some((p) => p.value === filters.place)) filters.place = '';
+  container.querySelector('#filter-place').innerHTML = options(
+    [['', 'Semua alamat'], ...places.map((p) => [p.value, `${p.label} (${p.count})`])],
+    filters.place,
+  );
+
   // Bulk actions only ever touch rows that are on screen, so filtering drops hidden picks.
   const visible = new Set(filterRows(rows).map((r) => r.ID));
   selected.forEach((id) => { if (!visible.has(id)) selected.delete(id); });
 
   container.querySelector('#table').innerHTML = tableView(rows);
-  // Downloads take the whole category, so the count says when the search shows fewer.
-  const count = inCategory(rows, filter.category).length;
+  // Downloads take exactly what the table shows.
+  const count = visible.size;
   container.querySelector('#download-word').textContent = `Unduh Word (${count})`;
   container.querySelector('#export-excel').textContent = `Unduh Excel (${count})`;
+  const active = Object.keys(NO_FILTER).some((key) => filters[key] !== NO_FILTER[key]);
+  container.querySelector('#filter-reset').hidden = !active;
+  const total = inCategory(rows, filter.category).length;
+  container.querySelector('#filter-info').textContent = count < total ? `Menampilkan ${count} dari ${total} tamu` : '';
   wireRowActions(container, rows);
   wireInlineEdits(container, rows);
 
@@ -204,7 +230,24 @@ function wire(container, rows) {
   });
 
   container.querySelector('#search').addEventListener('input', (e) => {
-    searchTerm = e.target.value;
+    filters.q = e.target.value;
+    paintTable(container, rows);
+  });
+
+  container.querySelectorAll('[data-filter]').forEach((input) => {
+    input.addEventListener('change', () => {
+      filters[input.dataset.filter] = input.type === 'checkbox' ? input.checked : input.value;
+      paintTable(container, rows);
+    });
+  });
+
+  container.querySelector('#filter-reset').addEventListener('click', () => {
+    Object.assign(filters, NO_FILTER);
+    container.querySelector('#search').value = '';
+    container.querySelectorAll('[data-filter]').forEach((input) => {
+      if (input.type === 'checkbox') input.checked = false;
+      else input.value = '';
+    });
     paintTable(container, rows);
   });
 
@@ -213,15 +256,15 @@ function wire(container, rows) {
   });
 
   container.querySelector('#download-word').addEventListener('click', () => {
-    if (!rows.length) return toast('Belum ada data untuk diunduh');
-    const guests = inCategory(rows, filter.category);
+    const guests = filterRows(rows);
+    if (!guests.length) return toast('Tidak ada tamu untuk diunduh');
     downloadWord(guests, filter.category);
     toast(`Berkas Word berisi ${guests.length} label diunduh`);
   });
 
   container.querySelector('#export-excel').addEventListener('click', () => {
-    if (!rows.length) return toast('Belum ada data untuk diunduh');
-    const guests = inCategory(rows, filter.category);
+    const guests = filterRows(rows);
+    if (!guests.length) return toast('Tidak ada tamu untuk diunduh');
     exportExcel(guests, filter.category);
     toast(`Berkas Excel berisi ${guests.length} tamu diunduh`);
   });
