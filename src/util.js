@@ -102,3 +102,11 @@ export function exportName(base, category, ext) {
   const part = category === ALL ? '' : `_${category.replace(/[\\/:*?"<>|\s]+/g, '-')}`;
   return `${base}${part}_${new Date().toISOString().slice(0, 10)}.${ext}`;
 }
+
+export function saveFile(bytes, type, name) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([bytes], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

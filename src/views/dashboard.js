@@ -4,6 +4,7 @@ import {
 } from '../util.js';
 import { exportExcel, importExcel } from '../excel.js';
 import { downloadWord } from '../word.js';
+import { downloadPdf } from '../pdf.js';
 import { openGuestForm } from './guestForm.js';
 import {
   NO_FILTER, filters, isFiltered, applyFilters, placeOptions,
@@ -63,6 +64,7 @@ function view(rows) {
     </div>
     <div class="filter-row">
       <input type="search" id="search" placeholder="Cari nama, alamat, atau catatan…" aria-label="Cari nama, alamat, atau catatan" value="${escapeHtml(filters.q)}" />
+      <button type="button" class="btn btn--sm btn--ghost" id="download-pdf">Unduh PDF</button>
       <button type="button" class="btn btn--sm btn--ghost" id="download-word">Unduh Word</button>
       <button type="button" class="btn btn--sm btn--ghost" id="export-excel">Unduh Excel</button>
       <button type="button" class="btn btn--sm btn--ghost" id="import-btn">Impor Excel</button>
@@ -196,6 +198,7 @@ function paintTable(container, rows) {
   container.querySelector('#table').innerHTML = tableView(rows);
   // Downloads take exactly what the table shows.
   const count = visible.size;
+  container.querySelector('#download-pdf').textContent = `Unduh PDF (${count})`;
   container.querySelector('#download-word').textContent = `Unduh Word (${count})`;
   container.querySelector('#export-excel').textContent = `Unduh Excel (${count})`;
   container.querySelector('#filter-reset').hidden = !isFiltered();
@@ -253,6 +256,13 @@ function wire(container, rows) {
 
   container.querySelector('#add-guest').addEventListener('click', () => {
     openGuestForm({ rows, onSaved: refresh });
+  });
+
+  container.querySelector('#download-pdf').addEventListener('click', () => {
+    const guests = filterRows(rows);
+    if (!guests.length) return toast('Tidak ada tamu untuk diunduh');
+    downloadPdf(guests, filter.category);
+    toast(`Berkas PDF berisi ${guests.length} label diunduh`);
   });
 
   container.querySelector('#download-word').addEventListener('click', () => {

@@ -87,6 +87,13 @@ export function pageLayout(config) {
   return { pageWidthMm: paper.width, pageHeightMm: paper.height, marginLeftMm: config.marginLeftMm + offset };
 }
 
+// The arrows may push past the sheet's own margin, down to the edge of the paper the
+// printer is told to use: some printers lay the sheet further left than expected.
+export function nudge(config, key, delta) {
+  const offset = key === 'marginLeftMm' ? pageLayout(config).marginLeftMm - config.marginLeftMm : 0;
+  config[key] = Math.max(0 - offset, config[key] + delta); // "0 -" avoids -0
+}
+
 // Puts the block of labels in the middle of the sheet.
 export function centerLabels(config) {
   const half = (page, size, count, gap) => Math.max(0, Math.round((page - count * size - (count - 1) * gap) * 5) / 10);
@@ -165,7 +172,7 @@ export function renderLabelSheetsHTML(guests, config) {
         grid-template-columns: repeat(${config.cols}, ${config.labelWidthMm}mm);
         grid-auto-rows: ${config.labelHeightMm}mm;
         gap: ${config.gapYMm}mm ${config.gapXMm}mm;
-        padding: ${config.marginTopMm}mm 0 0 ${config.marginLeftMm}mm;
+        padding: ${config.marginTopMm}mm 0 0 ${Math.max(0, config.marginLeftMm)}mm;
         --name-size: ${config.nameFontPt}pt;
         --address-size: ${config.addressFontPt}pt;
       ">

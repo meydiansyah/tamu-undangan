@@ -1,8 +1,9 @@
 import { api } from '../api.js';
 import {
-  PRESETS, loadLabelConfig, saveLabelConfig, setOrientation, centerLabels, fitProblem, splitSheets, renderLabelSheetsHTML,
+  PRESETS, loadLabelConfig, saveLabelConfig, setOrientation, centerLabels, nudge, fitProblem, splitSheets, renderLabelSheetsHTML,
 } from '../print.js';
 import { downloadWord } from '../word.js';
+import { downloadPdf } from '../pdf.js';
 import { exportExcel } from '../excel.js';
 import {
   toast, escapeHtml, apiErrorMessage, errorCard, ALL, filter, categoryOptions,
@@ -178,7 +179,9 @@ export async function renderGenerate(container) {
           <button type="button" class="btn btn--gold" id="print-btn"></button>
           <button type="button" class="btn btn--ghost" id="test-btn">Uji cetak dengan garis (tanpa menandai)</button>
           <p class="print-summary">Di dialog cetak pilih Skala 100% dan Margin: Tidak ada. Uji dulu di HVS, lalu tempelkan ke lembar label sambil diterawang.</p>
+          <button type="button" class="btn btn--ghost" id="pdf-btn"></button>
           <button type="button" class="btn btn--ghost" id="word-btn"></button>
+          <p class="print-summary">Word memakai format file label Anda (12 label per lembar). Pengaturan ukuran di atas tidak berlaku untuk Word.</p>
           <button type="button" class="btn btn--ghost" id="excel-btn"></button>
           <p class="print-summary" id="why-disabled"></p>
         </div>
@@ -228,10 +231,11 @@ export async function renderGenerate(container) {
     const $ = (id) => container.querySelector(id);
     $('#intro').textContent = `${unprinted.length} dari ${guests.length} tamu belum dicetak.`;
     $('#print-btn').textContent = `Cetak ${unprinted.length} label & tandai selesai`;
+    $('#pdf-btn').textContent = `Unduh PDF (${guests.length} tamu)`;
     $('#word-btn').textContent = `Unduh Word (${guests.length} tamu)`;
     $('#excel-btn').textContent = `Unduh Excel (${guests.length} tamu)`;
     $('#print-btn').disabled = $('#test-btn').disabled = !unprinted.length;
-    $('#word-btn').disabled = $('#excel-btn').disabled = !guests.length;
+    $('#pdf-btn').disabled = $('#word-btn').disabled = $('#excel-btn').disabled = !guests.length;
     $('#why-disabled').textContent = !rows.length
       ? 'Belum ada tamu. Tambahkan tamu di daftar dulu.'
       : !guests.length ? 'Tidak ada tamu yang cocok dengan filter di kategori ini.'
@@ -302,7 +306,7 @@ export async function renderGenerate(container) {
   form.querySelectorAll('[data-nudge]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.nudge;
-      config[key] = Math.max(0, config[key] + Number(btn.dataset.delta));
+      nudge(config, key, Number(btn.dataset.delta));
       form.elements[key].value = config[key];
       update();
     });
@@ -321,6 +325,11 @@ export async function renderGenerate(container) {
     fillInputs();
     update();
     toast('Ukuran dikembalikan ke awal');
+  });
+
+  container.querySelector('#pdf-btn').addEventListener('click', () => {
+    downloadPdf(guests, filter.category);
+    toast(`Berkas PDF berisi ${guests.length} label diunduh`);
   });
 
   container.querySelector('#word-btn').addEventListener('click', () => {

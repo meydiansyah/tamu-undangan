@@ -2,8 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { categoryOptions, inCategory, exportName } from './util.js';
-import { splitSheets, labelText, pageLayout, PRESETS } from './print.js';
+import { splitSheets, labelText, pageLayout, nudge, PRESETS } from './print.js';
 import { NO_FILTER, applyFilters, placeOptions } from './filters.js';
+import { buildPdf } from './pdf.js';
+import { CFB } from 'xlsx/xlsx.mjs';
+import { buildDocx } from './word.js';
 
 test('guests are grouped by category', () => {
   const rows = [{ Kategori: 'VIP' }, { Kategori: 'VIP ' }, { Kategori: 2024 }, { Kategori: '' }, {}];
@@ -51,4 +54,40 @@ test('list filters combine, sort and find duplicates', () => {
   assert.deepEqual(names({ dupes: true }, 'A'), ['Arni & Keluarga']);
   assert.deepEqual(placeOptions(rows).map((p) => [p.label, p.count]), [['Padang', 1], ['Tempat', 2]]);
   assert.equal(labelText({ Alamat: 'Di tempat' }).rest.at(-1), 'Tempat');
+});
+
+test('the label PDF has one page per sheet and a valid object table', () => {
+  const guests = Array.from({ length: 13 }, (_, i) => ({ Nama: i ? `Tamu ${i}` : 'Budi (Ketua) ’A’ 中' }));
+  const pdf = Buffer.from(buildPdf(guests, PRESETS.label103.config)).toString('latin1');
+  assert.match(pdf, /^%PDF-1\.4/);
+  assert.match(pdf, /\/Count 2 /);
+  assert.ok(pdf.includes("(Budi \\(Ketua\\) 'A' ?)"));
+  const xref = Number(pdf.match(/startxref\n(\d+)/)[1]);
+  assert.equal(pdf.slice(xref, xref + 4), 'xref');
+  [...pdf.slice(xref).matchAll(/(\d{10}) 00000 n/g)].forEach(([, offset], i) => {
+    assert.ok(pdf.slice(Number(offset)).startsWith(`${i + 1} 0 obj`));
+  });
+});
+
+test('the arrows can shift the print as far as the edge of the paper', () => {
+  const config = { ...PRESETS.label103.config };
+  for (let i = 0; i < 40; i++) nudge(config, 'marginLeftMm', -0.5);
+  assert.equal(pageLayout(config).marginLeftMm, 0);
+  nudge(config, 'marginTopMm', -5);
+  assert.equal(config.marginTopMm, 0);
+});
+
+test('the Word file keeps the boxes of the sample file', () => {
+  const guests = Array.from({ length: 13 }, (_, i) => ({ Nama: i ? `Tamu ${i}` : 'Drs. H. Muhammad Abdurrahman Siregar, M.Pd & Keluarga' }));
+  const zip = CFB.read(buildDocx(guests), { type: 'array' });
+  const doc = Buffer.from(CFB.find(zip, '/word/document.xml').content).toString('utf8');
+  const boxes = doc.split('<v:shape ').slice(1);
+  assert.equal(boxes.length, 13);
+  assert.equal(doc.match(/<w:pageBreakBefore/g).length, 1);
+  assert.match(boxes[5], /margin-left:366\.45pt;margin-top:92\.7pt;width:178\.55pt;height:91\.45pt/);
+  assert.ok(boxes[1].indexOf('Tamu 1<') < boxes[1].indexOf('dan Keluarga<'));
+  // A two-line name gives up the blank first line.
+  const empty = (box) => box.split('<w:txbxContent>')[1].startsWith('<w:p><w:pPr><w:jc');
+  assert.ok(!empty(boxes[0]));
+  assert.ok(empty(boxes[1]));
 });
