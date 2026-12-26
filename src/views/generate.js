@@ -6,7 +6,7 @@ import { downloadWord } from '../word.js';
 import { downloadPdf } from '../pdf.js';
 import { exportExcel } from '../excel.js';
 import {
-  toast, escapeHtml, apiErrorMessage, errorCard, ALL, filter, categoryOptions,
+  toast, escapeHtml, apiErrorMessage, errorCard, openModal, ALL, filter, categoryOptions,
 } from '../util.js';
 import {
   NO_FILTER, filters, isFiltered, applyFilters, describeFilters,
@@ -178,7 +178,6 @@ export async function renderGenerate(container) {
 
         <div class="print-actions">
           <button type="button" class="btn btn--gold" id="print-btn"></button>
-          <button type="button" class="btn btn--ghost" id="test-btn">Uji cetak dengan garis (tanpa menandai)</button>
           <p class="print-summary">Di dialog cetak pilih Skala 100% dan Margin: Tidak ada. Uji dulu di HVS, lalu tempelkan ke lembar label sambil diterawang.</p>
           <button type="button" class="btn btn--ghost" id="pdf-btn"></button>
           <button type="button" class="btn btn--ghost" id="word-btn"></button>
@@ -235,11 +234,11 @@ export async function renderGenerate(container) {
     $('#intro').textContent = reprint
       ? `${toPrint.length} tamu sudah dicetak, siap dicetak ulang.`
       : `${toPrint.length} dari ${guests.length} tamu belum dicetak.`;
-    $('#print-btn').textContent = reprint ? `Cetak ulang ${toPrint.length} label` : `Cetak ${toPrint.length} label & tandai selesai`;
+    $('#print-btn').textContent = `${reprint ? 'Cetak ulang' : 'Cetak'} ${toPrint.length} label`;
     $('#pdf-btn').textContent = `Unduh PDF (${guests.length} tamu)`;
     $('#word-btn').textContent = `Unduh Word (${guests.length} tamu)`;
     $('#excel-btn').textContent = `Unduh Excel (${guests.length} tamu)`;
-    $('#print-btn').disabled = $('#test-btn').disabled = !toPrint.length;
+    $('#print-btn').disabled = !toPrint.length;
     $('#pdf-btn').disabled = $('#word-btn').disabled = $('#excel-btn').disabled = !guests.length;
     $('#why-disabled').textContent = !rows.length
       ? 'Belum ada tamu. Tambahkan tamu di daftar dulu.'
@@ -347,26 +346,44 @@ export async function renderGenerate(container) {
     toast(`Berkas Excel berisi ${guests.length} tamu diunduh`);
   });
 
-  // The test print draws each label's outline so it can be laid over the real sheet.
-  container.querySelector('#test-btn').addEventListener('click', () => {
-    preview.classList.add('print-guides');
-    window.addEventListener('afterprint', () => preview.classList.remove('print-guides'), { once: true });
-    window.print();
-  });
-
-  container.querySelector('#print-btn').addEventListener('click', async () => {
-    const question = reprint
-      ? `Cetak ulang ${toPrint.length} label (kategori: ${filter.category})?`
-      : `Cetak ${toPrint.length} label (kategori: ${filter.category}) dan tandai sebagai sudah dicetak?`;
-    if (!confirm(question)) return;
-    window.print();
-    if (reprint) return; // already marked
-    try {
-      await api().markPrinted(toPrint.map((r) => r.ID));
-      toast('Label dicetak, status diperbarui');
-      renderGenerate(container);
-    } catch (err) {
-      toast(apiErrorMessage(err));
+  // Outlines are for a trial print on plain paper, held up against the label sheet.
+  function printSheets(outlines) {
+    if (outlines) {
+      preview.classList.add('print-guides');
+      window.addEventListener('afterprint', () => preview.classList.remove('print-guides'), { once: true });
     }
+    window.print();
+  }
+
+  container.querySelector('#print-btn').addEventListener('click', () => {
+    const modal = openModal({
+      title: 'Pakai garis tepi?',
+      body: `
+        <p class="modal__lead">${toPrint.length} label (kategori: ${escapeHtml(filter.category)}).</p>
+        <p><strong>Dengan garis tepi:</strong> untuk uji di HVS, lalu diterawang di atas lembar label. Status tamu tidak berubah.</p>
+        <p><strong>Tanpa garis:</strong> untuk kertas label.${reprint ? ' Status tamu tidak berubah.' : ' Tamu ditandai sudah dicetak.'}</p>
+        <div class="form-actions form-actions--wrap">
+          <button type="button" class="btn btn--gold" data-outlines="true" autofocus>Dengan garis tepi</button>
+          <button type="button" class="btn" data-outlines="false">Tanpa garis</button>
+          <button type="button" class="btn btn--ghost" data-close>Batal</button>
+        </div>
+      `,
+    });
+
+    modal.el.querySelectorAll('[data-outlines]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const outlines = btn.dataset.outlines === 'true';
+        modal.close(); // an open dialog would be printed too
+        printSheets(outlines);
+        if (outlines || reprint) return; // a trial print, or already marked
+        try {
+          await api().markPrinted(toPrint.map((r) => r.ID));
+          toast('Label dicetak, status diperbarui');
+          renderGenerate(container);
+        } catch (err) {
+          toast(apiErrorMessage(err));
+        }
+      });
+    });
   });
 }
